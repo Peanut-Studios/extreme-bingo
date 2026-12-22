@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Extreme Bingo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0b400'/%3E%3Cpath d='M8 5h9q7 0 7 6 0 3-3 5 4 1 4 6 0 6-8 6H8zM13 9v5h3q3 0 3-2.500t-3-2.500zm0 9v6h4q3 0 3-3t-3-3z' fill='%23100e0c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="back"></canvas>
+  <div id="play" class="off">
+    <header class="topbar">
+      <div class="brand">EXTREME<br>BINGO</div>
+      <div class="ticker" id="ticker"></div>
+      <div class="count"><b id="alive">100</b><span><i id="roundName">INTAKE</i><em id="roundGoal">until 50 are left</em></span></div>
+      <div class="held" id="held"></div>
+      <div class="kos" data-tip="<h4>KOs</h4>Every 2 KOs add a slab to your bingos. A KO also gives you a hammer."><b id="kos">0</b>KO</div>
+      <button class="gear" data-act="settings" aria-label="Settings" id="gear"></button>
+    </header>
+    <div class="belt" id="belt"><div class="rollers"></div><div class="balls" id="balls"></div></div>
+    <div class="side inbox" id="inbox" data-tip="<h4>INBOX</h4>Slabs about to land on your card. Your next bingo cancels them first, and only the rest goes out."><u>IN</u><div class="pile" id="pile"></div><b id="inboxN">0</b></div>
+    <div class="card" id="card"><div class="head"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><div class="cells" id="cells"></div><div class="stampword" id="stampword"></div></div>
+    <div class="side life" id="life" data-tip="<h4>LINES LEFT</h4>This is your life bar. A line with a slab in it can't be won. When every line is blocked, you are entombed."><u>LINES</u><div class="bars" id="bars"></div><b id="lifeN">12</b></div>
+    <div class="side hammers" id="hammers" data-tip="<h4>HAMMERS</h4>Click a slab on your card to break it. The cell comes back already marked. Marks charge hammers, and marks on the newest ball charge twice as fast."><div class="hh" id="hh"></div><div class="charge"><i id="charge"></i></div></div>
+    <button class="slam" id="slam" data-act="slam"><b id="slamText">BINGO</b><span id="slamInfo">finish a line</span></button>
+    <div class="side streak" id="streak" data-tip="<h4>STREAK</h4>Marks in a row. Every 8 add a slab to your bingos, up to 4. A missed ball costs 5, a wrong mark costs all of it."><b id="streakN">0</b><u id="streakB">STREAK</u></div>
+    <div class="aims" id="aims"></div>
+    <div class="coach" id="coach"></div>
+    <div class="banner" id="banner"></div>
+    <div class="vignette" id="vignette"></div>
+  </div>
+  <canvas id="front"></canvas>
+  <div class="offer" id="offer"></div>
+  <div class="title" id="title"></div>
+  <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
+</div>
+<div class="tip" id="tip"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

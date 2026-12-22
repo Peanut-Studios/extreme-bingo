@@ -1,0 +1,23 @@
+# Extreme Bingo
+
+- **Title:** Extreme Bingo
+- **One-line pitch:** 100 cards. One ball machine. Last card standing. Everyone else gets buried in concrete.
+- **z's brief (2026-12-22):** "extreme bingo", battle royale if it fits; bots first, real multiplayer later if it hits; dark, grimy, brutalist.
+- **Core verb:** mark the called number before the ball drops off the belt.
+- **The gamble:** a finished line does nothing until you slam BINGO. Cash one line now for a small hit, or hold for a double, triple or more, which hit far harder. While you hold, slabs can break your lines.
+- **Attacks:** a bingo pours concrete slabs onto rival cards. Slabs block cells. Your bingo also smashes slabs touching the cashed cells and refills them with new numbers. Slabs on their way to you wait 5 seconds in your inbox; your next bingo cancels them first.
+- **Lines left is your life bar:** a card has 12 lines. When a slab sits in every one, you are entombed.
+- **Battle royale:** everyone hears the same calls. Rounds end at 50, 25 and 10 cards left. Before the first round and between rounds, pick 1 of 3 contraband (20 in the game). Balls get faster and the ceiling drops slabs on everyone, more every round.
+- **Streak:** marks in a row add slabs to your bingos. A missed ball costs 5 streak, a wrong mark costs all of it and jams your marker.
+- **KOs:** entomb someone and you smash 2 slabs; every 2 KOs add a slab to your bingos.
+- **Special balls:** gold = mark any open cell. Bomb = click the ball before it drops off or take a slab.
+- **Targeting:** random, weakest, payback, top killer, or click a rival.
+- **Win / lose / score:** last card standing wins. Placement and KOs earn cred, which opens 5 deeper sublevels (better rivals, less help) and new markers.
+- **Run length:** 3 to 5 minutes.
+- **Controls:** mouse or tap for everything. Space = BINGO, 1-4 = targets, 1-3 = contraband.
+- **Screen:** your card in the middle under the ball belt, 99 rival cards on both walls (they grow as the field shrinks), inbox gauge and life bar beside the card, BINGO slam button under it.
+- **Look:** dark, grimy, brutalist. Raw board-marked concrete, one work light per sublevel, hazard yellow as the only accent, bone paper cards, ink. Rivals are code-drawn mugshots of mean old people. Big Shoulders and Martian Mono type.
+- **Sound:** a grim PA announcer calls every ball (generated with Kokoro, Apache 2.0), everything else is synthesized. A slow industrial beat speeds up each round.
+- **Multiplayer later:** `Match` in `logic.js` is seeded and command-driven (`mark`, `slam`, `defuse`, `aim`, `pick`). A seat is a human or an AI and both use the same commands, so a server can run the same file.
+- **Out of scope for v1:** online play, a shop, a story.
+- **Playtest bot:** `bot.js` plays seat 0 like a careful person (reaction time, some misses), holds for doubles and defends. Checks cover each rule, every contraband, run length and win rate per sublevel.
