@@ -4,13 +4,13 @@ import { MARKERS, LEVELS, BOLTS } from './data.js';
 
 const KEY = 'extreme-bingo.save.v1';
 const DB = 'extreme-bingo';
-const fresh = () => ({ at: 0, bolts: 0, level: 0, look: 1 + Math.floor(Math.random() * 1e6), marker: 'oxblood', coached: 0, woke: 0, stats: { games: 0, wins: 0, kos: 0, bingos: 0, triples: 0, top10: 0, bestStreak: 0, bestPlace: 0, biggest: 0, mostKos: 0, escapes: 0, outOn: 0 }, settings: { sfx: 0.8, music: 0.6, voice: 0.9, shake: true } });
+const fresh = () => ({ at: 0, bolts: 0, level: 0, look: 1 + Math.floor(Math.random() * 1e6), marker: 'oxblood', taught: 0, woke: 0, stats: { games: 0, wins: 0, kos: 0, bingos: 0, triples: 0, top10: 0, bestStreak: 0, bestPlace: 0, biggest: 0, mostKos: 0, escapes: 0, outOn: 0, exact: 0 }, settings: { sfx: 0.8, music: 0.6, voice: 0.9, shake: true } });
 export const save = fresh();
 let db = null;
 
 function merge(rec) {
   if (!rec || typeof rec !== 'object') return;
-  for (const k of ['at', 'bolts', 'level', 'look', 'coached', 'woke']) if (Number.isFinite(rec[k])) save[k] = rec[k];
+  for (const k of ['at', 'bolts', 'level', 'look', 'taught', 'woke']) if (Number.isFinite(rec[k])) save[k] = rec[k];
   if (MARKERS.some((m) => m.id === rec.marker)) save.marker = rec.marker;
   for (const k of Object.keys(save.stats)) if (rec.stats && Number.isFinite(rec.stats[k])) save.stats[k] = rec.stats[k];
   if (rec.settings) for (const k of Object.keys(save.settings)) if (typeof rec.settings[k] === typeof save.settings[k]) save.settings[k] = rec.settings[k];
@@ -54,7 +54,7 @@ export function record(p, level) {
   s.games += 1; s.kos += p.kos; s.bingos += p.bingos; s.triples += p.triples;
   if (p.place === 1) s.wins += 1;
   if (p.place <= 10) s.top10 += 1;
-  s.bestStreak = Math.max(s.bestStreak, p.bestStreak); s.biggest = Math.max(s.biggest, p.biggest); s.mostKos = Math.max(s.mostKos, p.kos);
+  s.exact += p.exact; s.biggest = Math.max(s.biggest, p.biggest); s.mostKos = Math.max(s.mostKos, p.kos);
   if (best) s.bestPlace = p.place;
   const out = p.place === 1 && level === LEVELS.length - 1; // won on the top level: outside
   if (out) { s.escapes += 1; if (!s.outOn) s.outOn = s.games; }

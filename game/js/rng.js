@@ -10,6 +10,8 @@ export function makeRng(seed) {
   };
   return {
     next,
+    state: () => a,
+    restore: (v) => { a = v; },
     int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
     pick: (list) => list[Math.floor(next() * list.length)],
     pickDistinct(list, n) {

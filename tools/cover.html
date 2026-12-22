@@ -13,10 +13,10 @@ import { LEVELS } from '../game/js/data.js';
 await Promise.all(['900 40px "Big Shoulders"', '900 40px "Big Shoulders Stencil"'].map((f) => document.fonts.load(f)));
 const c = document.getElementById('c').getContext('2d');
 c.save(); c.scale(0.7, 0.7); paintWall(c, 900, 715, { ...LEVELS[0], wall: '#5a5448' }, 0); c.restore();
-const scene = new Scene(canvas(10, 10), canvas(10, 10)); scene.k = 1;
+const scene = new Scene(canvas(10, 10), canvas(10, 10)); scene.k = 1; scene.me = { id: -1 }; scene.match = { falling: () => [], power: () => ({ n: 0 }) };
 const tile = (look, seed, name, marks, slabs, x, y, w, rot, kos = 0) => {
   const card = new Card(makeRng(seed)); for (const i of marks) card.st[i] = MARK; for (const i of slabs) card.st[i] = SLAB;
-  const t = { p: { id: seed, alive: true, name, kos, card, boss: false }, look: makeLook(look), tw: w, th: w / 0.66 }; scene.drawTile(t);
+  const t = { p: { id: seed, alive: true, name, kos, card, boss: false, aimAt: -2 }, big: true, look: makeLook(look), tw: w, th: w / 0.66 }; scene.drawTile(t);
   c.save(); c.translate(x + w / 2, y + t.th / 2); c.rotate(rot); c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 18; c.shadowOffsetY = 9; c.drawImage(t.cv, -w / 2, -t.th / 2, w, t.th); c.restore();
 };
 tile(4, 3, 'KNUCKLES GUS', [1, 6, 8, 13], [0, 3, 4, 9, 14, 17, 18, 21, 22, 23], 22, 236, 158, -0.07);

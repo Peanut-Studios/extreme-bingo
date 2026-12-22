@@ -3,22 +3,22 @@
 - **Title:** Extreme Bingo
 - **One-line pitch:** You are locked in a bunker with 99 mean old people. The only way out is bingo.
 - **z's brief (2026-12-22):** "extreme bingo", battle royale if it fits; bots first, real multiplayer later if it hits; dark, grimy, brutalist; "should be like ur trapped there".
-- **Core verb:** mark the called number before the ball drops off the belt.
-- **The gamble:** a finished line does nothing until you slam BINGO. Cash one line now for a small hit, or hold for a double, triple or more, which hit far harder. While you hold, slabs can break your lines.
-- **Attacks:** a bingo pours concrete slabs onto rival cards. Slabs block cells. Your bingo also smashes slabs touching the cashed cells and refills them with new numbers. Slabs on their way to you wait 5 seconds in your inbox; your next bingo cancels them first.
-- **Lines left is your life bar:** a card has 12 lines. When a slab sits in every one, you are entombed.
-- **Battle royale:** everyone hears the same calls. Rounds end at 50, 25 and 10 cards left. Before the first round and between rounds, pick 1 of 3 contraband (20 in the game). Balls get faster and the ceiling drops slabs on everyone, more every round.
-- **Streak:** marks in a row add slabs to your bingos. A missed ball costs 5 streak, a wrong mark costs all of it and jams your marker.
-- **KOs:** entomb someone and you smash 2 slabs; every 2 KOs add a slab to your bingos.
-- **Special balls:** gold = mark any open cell. Bomb = click the ball before it drops off or take a slab.
-- **Targeting:** random, weakest, payback, top killer, or click a rival.
+- **z's playtest (2026-12-22):** the concept is good, but v1 (mark balls flying past in real time) felt like "spam clicking hoping to get something". v2 is turn-based: no clock, every threat is visible, wins come from planning.
+- **Core verb:** place a ball. You hold 5 balls and play 3 a turn. A ball goes on any open cell under its letter. On its own printed number it is dead on: +1 slab for the bingo, and the mark survives one hit. A ball played on a slab in its column breaks it.
+- **The gamble:** a finished line does nothing until you call BINGO. Cash one line now, or hold for a double (more than twice the slabs) or a triple. Held lines can be broken.
+- **Attacks:** a bingo sends slabs at the rival you picked. They hang over exact cells until the end of that card's next turn, so everyone gets a turn to answer. Only so many hang at once (5 in the first round, more later); the rest is stacked behind them. A bingo also smashes slabs touching the cashed cells and deals those cells new numbers.
+- **Cover:** spend the bingo on the slabs over your own card first (1 point breaks 2). What is left still hits the target.
+- **Lines left is your life bar:** a card has 12 lines. When a slab sits in every one, you are entombed. The bar shows what the hanging slabs will take.
+- **Battle royale:** 100 cards at tables of 7. You see and hit the 6 at your table: their cards, lines left, held bingos (LOADED) and whether they look at you (ON YOU). An empty chair is filled from the other tables. Rounds end at 50, 25 and 10 cards left. Before the first round and between rounds, pick 1 of 3 contraband (20 in the game). The ceiling hangs slabs over everyone, more every round.
+- **KOs:** each adds a slab to all your bingos (up to 6) and puts a gold ball on top of your cage.
+- **Cage:** your own bag of 35 balls plus 1 gold (any cell) and 1 bomb (breaks a 3x3 block). The page counts what is left per letter. Re-spins swap the rack: 2 at the start, 1 more every round.
 - **Trapped:** you wake up in the cells on floor -5. Placement and KOs cut bolts off the next door, and each floor up (Morgue, Boiler Room, Laundry, Car Park) has better rivals and less help. Win on -1 and you get outside. Every match is a day, scratched on the wall. During a match the side walls close in each round.
 - **Win / lose / score:** last card standing wins. Losing still cuts some bolts, so you always get closer to the door. New markers unlock along the way.
-- **Run length:** 3 to 5 minutes.
-- **Controls:** mouse or tap for everything. Space = BINGO, 1-4 = targets, 1-3 = contraband.
-- **Screen:** your card in the middle under the ball belt, 99 rival cards on both walls (they grow as the field shrinks), inbox gauge and life bar beside the card, BINGO slam button under it.
+- **Run length:** 25 to 45 turns. Nothing waits for the player, so roughly 4 to 8 minutes.
+- **Controls:** click a ball, then a cell, or drag it there, or click a cell and the best ball for it goes in. Click a rival to aim. 1-6 = balls, Space = BINGO, C = cover, Enter = end turn, R = re-spin, Z = undo.
+- **Screen:** your card in the middle under the rack, 3 rivals of your table on each side, the rest of the room on the outer walls. Cage count left of the card, life bar right, BINGO and COVER under it, one line of advice at the bottom.
 - **Look:** dark, grimy, brutalist. Raw board-marked concrete, one work light per floor, hazard yellow as the only accent, bone paper cards, ink. Rivals are code-drawn mugshots of mean old people. Big Shoulders and Martian Mono type.
 - **Sound:** a grim PA announcer calls every ball (generated with Kokoro, Apache 2.0), everything else is synthesized. A slow industrial beat speeds up each round.
-- **Multiplayer later:** `Match` in `logic.js` is seeded and command-driven (`mark`, `slam`, `defuse`, `aim`, `pick`). A seat is a human or an AI and both use the same commands, so a server can run the same file.
+- **Multiplayer later:** `Match` in `logic.js` is seeded and command-driven (`play`, `undo`, `respin`, `slam`, `aim`, `end`, `pick`). A seat is a human or an AI and both use the same commands, so a server can run the same file.
 - **Out of scope for v1:** online play, a shop, story beyond the waking up and getting out screens.
-- **Playtest bot:** `bot.js` plays seat 0 like a careful person (reaction time, some misses), holds for doubles and defends. Checks cover each rule, every contraband, run length and win rate per floor.
+- **Playtest bot:** `bot.js` plays seat 0 like a thoughtful person. Checks cover each rule, every contraband, match length, and that planning beats random play (random play never wins).

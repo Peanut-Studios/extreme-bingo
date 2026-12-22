@@ -1,6 +1,6 @@
 // All the sound. Effects and the beat are synthesized into buffers once at start, then only played back,
 // so nothing is computed at the moment of a click. The PA announcer is assets/voice.bin (tools/voice.py).
-// The beat has no clock of its own: every ball call starts the next bar, so the music speeds up with the balls.
+// The beat is scheduled one bar ahead by loop(), which the page calls every frame.
 import { VOICE, VOICE_RATE } from './voice_index.js';
 
 const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
@@ -124,7 +124,7 @@ async function loadVoice() {
   } catch { /* no announcer: the balls still show the number */ }
 }
 
-// ---------- the beat: 8 steps per ball call ----------
+// ---------- the beat: 8 steps per bar ----------
 const BARS = [
   { kick: 'x.......', snare: '........', hat: '..x...x.', pipe: '....x...', bass: 'A.......' },
   { kick: 'x..x....', snare: '....x...', hat: 'x.x.x.x.', pipe: '......x.', bass: 'A..A....' },
@@ -150,6 +150,8 @@ function beat(intensity, every) {
   nextBar += every;
 }
 
+const loop = (intensity, every) => { if (ctx && ctx.state === 'running' && ctx.currentTime >= nextBar - 0.08) beat(intensity, every); };
+
 function levels() {
   if (!ctx) return;
   fx.gain.value = settings.sfx; music.gain.value = settings.music * 0.75; pa.gain.value = settings.voice * 1.05;
@@ -157,7 +159,7 @@ function levels() {
 
 export const audio = {
   settings,
-  play, say, beat,
+  play, say, loop,
   get ready() { return !!ctx; },
   // Call from the first click: browsers only allow sound after one.
   init() {

@@ -1,6 +1,6 @@
 # Extreme Bingo
 
-You are trapped in a concrete bunker with 99 mean old people, and the only way out is a bingo battle royale: 100 cards, one ball machine, last card standing. Plain JavaScript, HTML and CSS, no build step. Design in `GAME.md`, module contract in `docs/ARCHITECTURE.md`.
+You are trapped in a concrete bunker with 99 mean old people, and the only way out is a turn-based bingo battle royale: 100 cards, one ball machine, last card standing. Plain JavaScript, HTML and CSS, no build step. Design in `GAME.md`, module contract in `docs/ARCHITECTURE.md`.
 
 ## Commands
 ```bash
