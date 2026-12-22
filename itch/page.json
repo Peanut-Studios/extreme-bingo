@@ -1,6 +1,17 @@
 {
-  "tagline": "100 cards. One ball machine. Last card standing gets out.",
+  "tagline": "You are locked in a bunker with 99 mean old people. The only way out is bingo.",
   "genre": "action",
-  "tags": ["battle-royale", "bingo", "arcade", "roguelite", "fast-paced", "singleplayer", "mouse-only", "dark-humor", "casual", "2d"],
-  "description": "Extreme Bingo is a bingo battle royale in a concrete bunker. You and 99 mean old people hear the same calls. Every bingo pours concrete slabs onto somebody else's card. When no line on your card can be won, you are entombed.\n\nFinishing a line does nothing until you slam it. Cash one line now, or hold for a double or a triple that hits far harder, while the slabs keep coming.\n\n## How to play\n- Mark the numbers on your card before the balls drop off the belt\n- Finish a line, then slam BINGO (or press Space)\n- Bingos cancel the slabs in your inbox first, then pour the rest on rivals and smash slabs on your card\n- Quick marks charge a hammer: click a slab to break it\n- Click bombs before they drop off. Gold balls mark any cell\n- Keep an eye on LINES LEFT. That is your life bar\n\n## What is in it\n- Four rounds: 100 cards, then 50, 25 and 10. The balls speed up and the ceiling comes down\n- Pick 1 of 3 contraband every round, 20 in all\n- Five sublevels with tougher crowds, from the Laundry to the Vault\n- A grim announcer who calls every ball\n- 8 markers to unlock\n\nA match takes 3 to 6 minutes. All rivals are computer players. Progress saves in your browser."
+  "tags": [
+    "battle-royale",
+    "bingo",
+    "arcade",
+    "roguelite",
+    "fast-paced",
+    "singleplayer",
+    "mouse-only",
+    "dark-humor",
+    "casual",
+    "2d"
+  ],
+  "description": "You wake up on concrete, five floors down. The door is welded shut. 99 mean old people are already in their seats, and somewhere above you a machine starts to roll.\n\nExtreme Bingo is a bingo battle royale. Everyone hears the same calls. Every bingo pours concrete slabs onto somebody else's card. When no line on your card can be won, you are entombed. The last card standing goes up.\n\nFinishing a line does nothing until you slam it. Cash one line now, or hold for a double or a triple that hits far harder, while the slabs keep coming.\n\n## How to play\n- Mark the numbers on your card before the balls drop off the belt\n- Finish a line, then slam BINGO (or press Space)\n- Bingos cancel the slabs in your inbox first, then pour the rest on rivals and smash slabs on your card\n- Quick marks charge a hammer: click a slab to break it\n- Click bombs before they drop off. Gold balls mark any cell\n- Keep an eye on LINES LEFT. That is your life bar\n\n## What is in it\n- Four rounds: 100 cards, then 50, 25 and 10. The balls speed up and the ceiling comes down while the walls close in\n- Pick 1 of 3 contraband every round, 20 in all\n- Five floors to climb, from the Cells to the Car Park, each with a tougher crowd. Win on the top one and you get out\n- Every match cuts bolts off the next door, win or lose. The days get scratched on the wall\n- A grim announcer who calls every ball\n- 8 markers to unlock\n\nA match takes 3 to 6 minutes. All rivals are computer players. Progress saves in your browser."
 }

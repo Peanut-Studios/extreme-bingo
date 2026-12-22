@@ -21,7 +21,7 @@ function start() {
   looks = state.match.players.map((p) => makeLook(p.id === ME ? save.look : (seed % 9973) * 100 + p.id));
   state.phase = 'play'; state.paused = false; slow = 0; news = null;
   ui.close(); ui.hideTitle(); scene.setLevel(save.level); scene.start(state.match, looks); ui.start(state.match, ME); $('play').classList.toggle('first', coaching());
-  audio.say('pick', 2);
+  audio.say(save.stats.games ? 'wake' : 'nobody', 2);
 }
 
 function toTitle() { state.phase = 'title'; state.match = null; state.paused = false; ui.close(); scene.tiles = []; scene.setLevel(save.level); ui.title(); }
@@ -67,7 +67,7 @@ function react(e, g) {
       ui.banner(r.name, `${e.alive} CARDS LEFT`); audio.say(`r${e.round}`, 2); audio.play('rumble', { gain: 0.9 }); scene.jolt(10); scene.fromCeiling(60);
       break;
     }
-    case 'break': if (e.round) { audio.play('alarm'); audio.say('pick', 2); scene.layout(); } break;
+    case 'break': if (e.round) { audio.play('alarm'); audio.say('walls', 2); audio.play('rumble'); scene.closeIn(e.round); scene.layout(); } break;
     case 'duel': scene.layout(); ui.banner('LAST TWO', 'FINISH IT'); audio.say('duel', 2); audio.play('alarm'); break;
     case 'mark':
       if (!mine) break;
@@ -113,9 +113,9 @@ function finish(p, by) {
   scene.jolt(24); scene.fromCeiling(120);
   if (won) ui.banner('LAST CARD', 'THE ROOM IS YOURS'); else ui.banner('ENTOMBED', `${p.place} OF 100`);
   save.coached += p.place <= 50 ? 2 : 1;
-  news = record(p); ui.coach('');
+  news = record(p, LEVELS.indexOf(state.match.level)); ui.coach('');
   const m = state.match;
-  setTimeout(() => { if (state.phase === 'over' && state.match === m) ui.results(p, news, by ? { name: by.name, look: looks[by.id] } : null); }, manual ? 50 : 1700);
+  setTimeout(() => { if (state.phase !== 'over' || state.match !== m) return; if (news.out) { audio.say('out', 2); ui.story([`Day ${save.stats.games}. The last door opens.`, 'You had forgotten what daylight looks like.', `You buried ${save.stats.kos === 1 ? 'one person' : `${save.stats.kos} people`} to see it.`, 'Behind you, the machine starts to roll again.'], 'WALK OUT', 'outside', true); return; } if (news.level >= 0) audio.say('door', 2); ui.results(p, news, by ? { name: by.name, look: looks[by.id] } : null); }, manual ? 50 : 1700);
 }
 
 // The first match: one line of help at a time, only while it is true. It takes the place of the target
@@ -174,6 +174,8 @@ function view(dt) {
 // ---------- input ----------
 function pause(on) { if (state.phase !== 'play') return; state.paused = on; audio.pause(on); if (on) ui.settings(true); else ui.close(); }
 const buttons = {
+  wake: () => { ui.hideStory(); save.woke = 1; store(); audio.say('nobody', 2); },
+  outside: () => { ui.hideStory(); toTitle(); },
   start, title: toTitle,
   slam: () => act.slam(),
   settings: () => { if (state.phase === 'play') pause(true); else { audio.init(); ui.settings(false); } },
@@ -235,6 +237,7 @@ scene = new Scene($('back'), $('front')); scene.level = save.level; scene.shakeO
 ui = new Ui(); audio.set(save.settings);
 fit(); addEventListener('resize', fit);
 ui.title();
+if (!save.woke) ui.story(['You wake up on concrete.', 'The door is welded shut.', '99 others are already in their seats.', 'Somewhere above you, a machine starts to roll.'], 'GET UP', 'wake');
 requestAnimationFrame(frame);
 
 // Hooks for the browser smoke test (tests/smoke.mjs). Keep these.

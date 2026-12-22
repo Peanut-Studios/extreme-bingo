@@ -5,7 +5,7 @@ import { ICONS } from './icons.js';
 import { concrete, slab, canvas } from './concrete.js';
 import { drawMug, makeLook } from './mugs.js';
 import { OPEN, MARK, SLAB, FREE } from './card.js';
-import { save, unlocked, levelOpen } from './save.js';
+import { save, unlocked, levelOpen, today } from './save.js';
 
 export const $ = (id) => document.getElementById(id);
 export const icon = (name) => `<svg viewBox="0 0 512 512"><path d="${ICONS[name]}"/></svg>`;
@@ -18,6 +18,12 @@ const SHAPES = {
 export const markSvg = (m) => (SHAPES[m.shape] ? `<svg viewBox="0 0 100 100" style="color:${m.ink}">${SHAPES[m.shape]}</svg>` : `<svg viewBox="-20 -20 552 552" style="color:${m.ink}"><path d="${ICONS[m.shape]}"/></svg>`);
 const letter = (n) => LETTERS[Math.floor((n - 1) / PER_COL)];
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// Days scratched into the wall, in fives.
+const tally = (n) => {
+  const shown = Math.min(n, 60); let h = '';
+  for (let i = 0; i < shown; i++) { const g = Math.floor(i / 5); const x = (g % 6) * 36 + (i % 5) * 7 + 4; const y = Math.floor(g / 6) * 34; const j = (i * 37) % 5 - 2; h += i % 5 === 4 ? `<path d="M${x - 33} ${y + 22 + j}L${x + 1} ${y + 8 - j}"/>` : `<path d="M${x + j / 2} ${y + 3}L${x - j / 2} ${y + 28 + j}"/>`; }
+  return `<svg viewBox="0 0 220 70">${h}</svg>`;
+};
 const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
 export class Ui {
@@ -122,18 +128,28 @@ export class Ui {
 
   title() {
     const s = save.stats; const el = $('title'); el.classList.add('on'); $('play').classList.add('off');
+    const at = LEVELS[save.level]; const next = LEVELS.find((l) => save.bolts < l.bolts);
+    const floors = [`<button class="floor out" disabled><b>0</b><span><i>OUTSIDE</i><em>${s.escapes ? `You got out on day ${s.outOn}. They brought you back.` : 'Win on -1 and the last door opens.'}</em></span></button>`,
+      ...LEVELS.map((l, i) => `<button class="floor ${i === save.level ? 'on' : ''}" data-level="${i}" ${levelOpen(i) ? '' : 'disabled'}><b>${l.floor}</b><span><i>${l.name}</i><em>${levelOpen(i) ? l.blurb : `Door shut. ${l.bolts - save.bolts} bolts to cut.`}</em></span></button>`).reverse()];
     el.innerHTML = `<div class="shade"></div>
       <div class="logo">EXTREME<b>BINGO</b></div>
-      <div class="pitch">100 cards. One ball machine. Last card standing.<br>Everyone else gets buried in concrete.</div>
-      <button class="go" data-act="start">TAKE A SEAT</button>
-      <div class="how"><em>MARK</em> the numbers on your card before the balls drop off the belt. <em>SLAM</em> BINGO when you finish a line, or hold for a bigger hit. Bingos pour slabs on rivals. <em>LINES LEFT</em> is your life: block all 12 and you are entombed.</div>
-      <div class="lift"><h3>SUBLEVEL</h3>${LEVELS.map((l, i) => `<button class="floor ${i === save.level ? 'on' : ''}" data-level="${i}" ${levelOpen(i) ? '' : 'disabled'}><b>-${i + 1}</b><span><i>${l.name}</i><em>${levelOpen(i) ? l.blurb : `Opens at ${l.cred} cred. You have ${save.cred}.`}</em></span></button>`).join('')}</div>
-      <div class="you"><div class="photo"><div class="chart"></div><canvas id="myMug"></canvas><div class="plate">YOU<em>${save.cred} CRED</em></div></div>
+      <div class="pitch">You are locked in with 99 mean old people.<br>The only way out is up. The only way up is bingo.</div>
+      <button class="go" data-act="start">${s.games ? 'SIT DOWN' : 'TAKE A SEAT'}</button>
+      <div class="day"><b>DAY ${today()}</b>${tally(today())}</div>
+      <div class="how"><em>MARK</em> the numbers on your card before the balls drop off the belt. <em>SLAM</em> BINGO when you finish a line, or hold for a bigger hit. Bingos pour concrete on rivals. <em>LINES LEFT</em> is your life: when all 12 are blocked, you are entombed.</div>
+      <div class="lift"><h3>THE WAY OUT</h3>${floors.join('')}</div>
+      <div class="you"><div class="photo"><div class="chart"></div><canvas id="myMug"></canvas><div class="plate">YOU<em>${at.name}, DAY ${today()}</em></div></div>
         <div><h3>YOUR MARKER</h3><div class="inks">${MARKERS.map((m) => `<button class="inkpick ${m.id === save.marker ? 'on' : ''} ${unlocked(m) ? '' : 'locked'}" data-ink="${m.id}" data-tip="<h4>${m.name}</h4>${unlocked(m) ? 'Yours.' : `${m.how}. (${Math.min(s[m.need[0]], m.need[1])}/${m.need[1]})`}">${markSvg(m)}</button>`).join('')}</div>
         <button class="small" data-act="face">NEW FACE</button> <button class="small" data-act="settings">SETTINGS</button>
-        <div style="margin-top:9px;color:var(--dim);font-size:11px">${s.games ? `Best place ${s.bestPlace}. ${plural(s.wins, 'win')}, ${plural(s.kos, 'KO')} in ${plural(s.games, 'game')}.` : 'No record yet.'}</div></div></div>`;
+        <div class="tiny">${s.games ? `Best place ${s.bestPlace}. ${plural(s.wins, 'win')}, ${plural(s.kos, 'KO')}. ` : ''}${next ? `${plural(next.bolts - save.bolts, 'bolt')} left on the next door.` : 'Every door is open but one.'}</div></div></div>`;
     this.photo('myMug', makeLook(save.look));
   }
+  // Black screen, a few lines, one button. Used when you first wake up and when you get out.
+  story(lines, button, act, bright = false) {
+    const el = $('story'); el.className = `story on ${bright ? 'bright' : ''}`;
+    el.innerHTML = `${lines.map((l, i) => `<p style="animation-delay:${0.3 + i * 1.1}s">${l}</p>`).join('')}<button class="go" data-act="${act}" style="animation-delay:${0.3 + lines.length * 1.1}s">${button}</button>`;
+  }
+  hideStory() { $('story').className = 'story'; }
   hideTitle() { $('title').classList.remove('on'); $('play').classList.remove('off'); }
 
   // ---------- results and settings ----------
@@ -141,24 +157,23 @@ export class Ui {
   close() { $('modal').classList.remove('on'); }
 
   results(p, news, killer) {
-    const won = p.place === 1; const lines = [`+${news.cred} cred (${save.cred} total)`];
-    if (news.best) lines.push('New best place');
-    if (news.level >= 0) lines.push(`Sublevel -${news.level + 1} is open: ${LEVELS[news.level].name}`);
+    const won = p.place === 1; const lines = [`${plural(news.bolts, 'bolt')} cut`];
+    const next = LEVELS.find((l) => save.bolts < l.bolts);
+    if (news.level >= 0) lines.push(`The door is open. Next stop: ${LEVELS[news.level].name}`); else if (next) lines.push(`${plural(next.bolts - save.bolts, 'bolt')} left on the door to ${next.name}`); else lines.push('Win in THE CAR PARK to get out');
+    if (news.best) lines.push('Your best place so far');
     for (const m of news.markers) lines.push(`New marker: ${m.name}`);
-    const next = LEVELS.find((l) => save.cred < l.cred);
-    if (next && news.level < 0) lines.push(`${next.cred - save.cred} cred to ${next.name}`);
     this.modal(`<div class="over"><div class="photo"><div class="chart"></div><canvas id="overMug"></canvas><div class="plate" style="font-size:${won || !killer ? 25 : Math.min(25, 300 / killer.name.length)}px">${won ? 'YOU' : killer ? killer.name.toUpperCase() : 'YOU'}<em>${won ? 'LAST CARD' : killer ? 'BURIED YOU' : 'THE CEILING GOT YOU'}</em></div></div>
       <div><h1>${won ? 'LAST CARD' : 'ENTOMBED'}</h1><div class="place">${won ? 'You buried the whole room.' : `You finished ${p.place} of ${RULES.seats}.`}</div>
       <div class="nums"><div><b>${p.kos}</b>KOs</div><div><b>${p.bingos}</b>bingos</div><div><b>${p.poured}</b>slabs poured</div><div><b>${p.bestStreak}</b>best streak</div></div>
       <div class="news">${lines.join('<br>')}</div>
-      <div class="acts"><button class="go" data-act="start">RUN IT BACK</button><button class="small" data-act="title">LEAVE</button></div></div></div>`);
+      <div class="acts"><button class="go" data-act="start">${news.level >= 0 ? 'GO UP' : `WAKE UP, DAY ${today()}`}</button><button class="small" data-act="title">BACK TO YOUR CELL</button></div></div></div>`);
     this.photo('overMug', killer && !won ? killer.look : makeLook(save.look), !won && !killer);
   }
 
   settings(inMatch) {
     const s = save.settings; const row = (k, name) => `${name}<input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"><span id="set-${k}">${Math.round(s[k] * 100)}</span>`;
     this.modal(`<h2>${inMatch ? 'PAUSED' : 'SETTINGS'}</h2><div class="set">${row('voice', 'ANNOUNCER')}${row('sfx', 'EFFECTS')}${row('music', 'BEAT')}SCREEN SHAKE<span style="text-align:left"><button class="small" data-act="shake">${s.shake ? 'ON' : 'OFF'}</button></span><span></span></div>
-      <div class="acts"><button class="go" data-act="resume">${inMatch ? 'BACK TO IT' : 'DONE'}</button>${inMatch ? '<button class="small" data-act="quit">QUIT MATCH</button>' : ''}</div>
+      <div class="acts"><button class="go" data-act="resume">${inMatch ? 'BACK TO IT' : 'DONE'}</button>${inMatch ? '<button class="small" data-act="quit">GIVE UP</button>' : ''}</div>
       <div class="credits">Keys: Space slams, 1 to 4 pick a target, 1 to 3 pick contraband, Esc pauses.<br>Icons: game-icons.net by Lorc, Delapouite and contributors (CC BY 3.0). Announcer: Kokoro (Apache 2.0). Type: Big Shoulders, Martian Mono (OFL).</div>`);
   }
 }

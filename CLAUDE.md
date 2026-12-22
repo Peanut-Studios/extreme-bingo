@@ -14,7 +14,7 @@ This repo is one small game made from the studio web template (`MiBingy/web-game
 - `window.__pw` exposes the game for the browser smoke test. Keep it working.
 
 ## Look (this game: dark, grimy, brutalist; z asked for it on 2026-12-22. NOT pixel art)
-- Raw board-marked concrete, hard rectangles, no rounded corners, no gradients as decoration. One accent: hazard yellow (`--hazard`). Ink red is for marks, blood red only for danger. Each sublevel has its own work light (`LEVELS` in `data.js`).
+- Raw board-marked concrete, hard rectangles, no rounded corners, no gradients as decoration. One accent: hazard yellow (`--hazard`). Ink red is for marks, blood red only for danger. Each floor has its own work light (`LEVELS` in `data.js`).
 - Type: Big Shoulders (numbers, buttons), Big Shoulders Stencil (stamped words), Martian Mono (small text).
 - Rivals are mugshots drawn in code (`mugs.js`) from one number. Textures come from `concrete.js`. The only image-like files are fonts.
 - Everything sits on a fixed 1280x720 stage that is scaled to the window.

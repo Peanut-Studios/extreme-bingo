@@ -85,8 +85,8 @@ export function paintWall(c, W, H, level, index) {
     const g = c.createLinearGradient(0, y, 0, y + h); const col = r.next() < 0.22 ? '74,40,20' : '10,9,7';
     g.addColorStop(0, `rgba(${col},${0.16 + r.next() * 0.26})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x, y, w, h);
   }
-  // the sublevel number, stencilled over the whole wall
-  c.save(); c.globalAlpha = 0.17; c.fillStyle = '#0c0b09'; c.font = "900 760px 'Big Shoulders Stencil'"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`-${index + 1}`, W / 2 - 40, H / 2 + 40); c.restore();
+  // the floor number, stencilled over the whole wall
+  c.save(); c.globalAlpha = 0.17; c.fillStyle = '#0c0b09'; c.font = "900 760px 'Big Shoulders Stencil'"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(level.floor, W / 2 - 40, H / 2 + 40); c.restore();
   // light
   c.save(); c.globalCompositeOperation = 'overlay';
   let g = c.createRadialGradient(W / 2, -40, 20, W / 2, 60, W * 0.62); g.addColorStop(0, level.light); g.addColorStop(0.35, `${level.light}88`); g.addColorStop(1, `${level.light}00`); c.fillStyle = g; c.fillRect(0, 0, W, H);

@@ -11,9 +11,6 @@ node tools/check_sample.mjs
 echo "== syntax"
 for f in game/js/*.js tests/*.mjs tools/*.mjs; do node --check "$f"; done
 
-echo "== playtest (rules + bot runs)"
-node tests/playtest.mjs
-
 echo "== web build"
 rm -rf build/web
 mkdir -p build/web
@@ -22,7 +19,14 @@ size=$(du -sk build/web | cut -f1)
 echo "build/web: ${size} KB"
 [ "$size" -lt 10240 ] || { echo "web build over 10 MB"; exit 1; }
 
-echo "== browser smoke test (bot clicks through a whole run)"
-node tests/smoke.mjs build/web
+# The two long checks do not depend on each other, so they run side by side.
+node tests/playtest.mjs > build/playtest.log 2>&1 & play=$!
+node tests/smoke.mjs build/web > build/smoke.log 2>&1 & smoke=$!
+ok=1
+wait "$play" || ok=0
+echo "== playtest (rules + bot runs)"; cat build/playtest.log
+wait "$smoke" || ok=0
+echo "== browser smoke test (bot clicks through a whole run)"; cat build/smoke.log
+[ "$ok" = 1 ] || { echo "VERIFY FAIL"; exit 1; }
 
 echo "VERIFY PASS"
