@@ -1,5 +1,5 @@
 // Automated playtest. Run: node tests/playtest.mjs
-// Rule checks on the pure logic, then the bot plays whole matches on every sublevel.
+// Rule checks on the pure logic, then the bot plays whole matches on every level.
 // Exit code 0 = pass, 1 = fail. Update the bot when the mechanic changes; never delete checks to make it pass.
 import { RULES, ROUNDS, LEVELS, PERKS, MARKERS, NUMBERS, PER_COL, CENTER } from '../game/js/data.js';
 import { Match } from '../game/js/logic.js';
@@ -126,7 +126,7 @@ function checkPerks() {
 }
 
 function checkContent() {
-  const need = [...Array.from({ length: NUMBERS }, (_, i) => `n${i + 1}`), 'gold', 'bomb', 'pick', 'r0', 'r1', 'r2', 'r3', 'duel', 'b1', 'b2', 'b3', 'b4', 'b5', 'ceiling', 'danger', 'ko1', 'ko2', 'ko3', 'ko4', 'dead', 'win', 'rites'];
+  const need = [...Array.from({ length: NUMBERS }, (_, i) => `n${i + 1}`), 'gold', 'bomb', 'pick', 'r0', 'r1', 'r2', 'r3', 'duel', 'b1', 'b2', 'b3', 'b4', 'b5', 'ceiling', 'danger', 'ko1', 'ko2', 'ko3', 'ko4', 'dead', 'win', 'rites', 'nobody', 'wake', 'door', 'out', 'walls'];
   check(need.every((k) => VOICE[k]), 'the announcer has a clip for every ball and moment');
   check(Object.values(PERKS).every((p) => ICONS[p.icon]), 'every contraband has an icon');
   check(MARKERS.every((m) => ICONS[m.shape] || ['blot', 'x', 'scribble', 'ring'].includes(m.shape)), 'every marker has a shape');
@@ -156,15 +156,15 @@ function season(level, make) {
 }
 const show = (name, s) => console.log(`balance: ${name}: ${s.wins}/${N} wins, ${s.top10} top 10, median place ${s.mid}, median match ${s.time.toFixed(0)} s (longest ${s.long.toFixed(0)})`);
 const sharp = (seed) => new Bot({ seed, react: 0.7, see: 0.97 });
-const easy = season(0, (seed) => new Bot({ seed })); show('careful player, laundry', easy);
-const fast = season(0, sharp); show('sharp player, laundry', fast);
-const slow = season(0, (seed) => new Bot({ seed, react: 2.2, see: 0.65, hold: 1 })); show('sleepy player, laundry', slow);
-const deep = season(4, sharp); show('sharp player, vault', deep);
+const easy = season(0, (seed) => new Bot({ seed })); show('careful player, cells', easy);
+const fast = season(0, sharp); show('sharp player, cells', fast);
+const slow = season(0, (seed) => new Bot({ seed, react: 2.2, see: 0.65, hold: 1 })); show('sleepy player, cells', slow);
+const deep = season(4, sharp); show('sharp player, car park', deep);
 const idle = season(0, () => new Bot({ playing: false })); show('nobody at the table', idle);
 check(easy.wins >= 3 && easy.wins <= N * 0.6, 'a careful player wins sometimes, not always');
-check(easy.top10 >= N * 0.4, 'a careful player often reaches the final 10 on the first sublevel');
+check(easy.top10 >= N * 0.4, 'a careful player often reaches the final 10 on the first level');
 check(fast.wins > slow.wins && fast.mid < slow.mid, 'playing better places better');
-check(deep.wins < fast.wins && deep.mid > fast.mid, 'the vault is harder than the laundry');
+check(deep.wins < fast.wins && deep.mid > fast.mid, 'the car park is harder than the cells');
 check(idle.wins === 0 && idle.mid > 60, 'doing nothing gets you buried');
 check([easy, fast, deep].every((s) => s.time > 170 && s.time < 400 && s.long < 560), 'a match takes about 3 to 6 minutes');
 

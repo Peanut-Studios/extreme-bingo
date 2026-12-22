@@ -2,7 +2,7 @@
 
 | File | Job |
 | --- | --- |
-| `data.js` | every number and all content: rules, rounds, sublevels, contraband, markers, names |
+| `data.js` | every number and all content: rules, rounds, floors, contraband, markers, names |
 | `card.js` | one card: cells, lines, pour, smash, cash. Pure |
 | `logic.js` | `Match`: 100 seats, the ball machine, attacks, inbox, ceiling, KOs, rounds. Pure |
 | `ai.js` | the rivals. `bot.js` is the playtest bot in seat 0 |
@@ -10,7 +10,7 @@
 | `concrete.js`, `mugs.js` | textures and mugshots, drawn in code. A mugshot is made from one number |
 | `ui.js` | the page. Reads the match, never changes it |
 | `audio.js`, `voice_index.js` | effects and beat rendered to buffers at start; announcer clips from `assets/voice.bin` |
-| `save.js` | stats, cred, settings (localStorage + IndexedDB) |
+| `save.js` | stats, bolts, days, settings (localStorage + IndexedDB) |
 | `main.js` | the clock, input, and what each event looks and sounds like |
 
 ## Match

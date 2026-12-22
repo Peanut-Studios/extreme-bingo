@@ -2,7 +2,7 @@
 // It only draws. main.js hands it the match and its events. All positions are in the 1280x720 stage.
 import { paintWall, concrete, slab, crack, canvas } from './concrete.js';
 import { drawMug, makeLook } from './mugs.js';
-import { LEVELS } from './data.js';
+import { LEVELS, WALLS_IN } from './data.js';
 import { MARK, SLAB, FREE } from './card.js';
 
 export const W = 1280; export const H = 720;
@@ -29,7 +29,7 @@ export class Scene {
     this.t = 0; this.k = 1; this.shake = 0; this.shakeOn = true;
     this.tiles = []; this.shots = []; this.dust = []; this.bits = []; this.rings = []; this.words = [];
     this.soft = canvas(64, 64); { const c = this.soft.getContext('2d'); const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(158,149,132,.9)'); g.addColorStop(0.5, 'rgba(140,132,116,.4)'); g.addColorStop(1, 'rgba(130,122,106,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
-    this.level = 0; this.wall = null; this.ambient = 0; this.press = 0;
+    this.level = 0; this.wall = null; this.ambient = 0; this.press = 0; this.inset = 0; this.insetTo = 0;
     this.chunks = [1, 2, 3, 4].map((s) => { const cv = canvas(48, 48); const c = cv.getContext('2d'); c.beginPath(); c.moveTo(6, 12); c.lineTo(24, 3); c.lineTo(43, 10); c.lineTo(45, 32); c.lineTo(30, 45); c.lineTo(8, 38); c.closePath(); c.clip(); slab(c, 0, 0, 48, 48, s); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); return cv; });
   }
 
@@ -43,11 +43,17 @@ export class Scene {
   }
 
   setLevel(i) { if (this.level !== i || !this.wall) { this.level = i; this.paint(); } }
-  paint() { this.wall = canvas(W * this.k, H * this.k); const c = this.wall.getContext('2d'); c.scale(this.k, this.k); paintWall(c, W, H, LEVELS[this.level], this.level); }
+  paint() {
+    this.sides = [0, 1].map((i) => { const cv = canvas(100 * this.k, H * this.k); const c = cv.getContext('2d'); c.scale(this.k, this.k); for (let y = 0; y < 5; y++) slab(c, 0, y * 144, 100, 144, 3 + y + i * 5, { base: '#4f4b44' }); return cv; });
+    this.wall = canvas(W * this.k, H * this.k); const c = this.wall.getContext('2d'); c.scale(this.k, this.k); paintWall(c, W, H, LEVELS[this.level], this.level);
+  }
+
+  // The side walls move in every round and never go back.
+  closeIn(round) { this.insetTo = WALLS_IN[round]; }
 
   // ---------- tiles ----------
   start(match, looks) {
-    this.shots = []; this.dust = []; this.bits = []; this.rings = []; this.words = [];
+    this.shots = []; this.dust = []; this.bits = []; this.rings = []; this.words = []; this.inset = 0; this.insetTo = 0;
     this.tiles = match.players.slice(1).map((p) => ({ p, look: looks[p.id], x: 640, y: -200, w: 50, h: 76, tx: 0, ty: 0, tw: 50, th: 76, dirty: true, cv: null, bump: 0, hit: 0, gone: false, side: 0 }));
     this.byId = {}; for (const t of this.tiles) this.byId[t.p.id] = t;
     this.layout(true);
@@ -60,7 +66,8 @@ export class Scene {
     if (first) live.forEach((t, i) => { t.side = i % 2; });
     else live.slice().sort((a, b) => a.side - b.side || a.ty - b.ty || a.tx - b.tx).forEach((t, i) => { t.side = i < Math.ceil(live.length / 2) ? 0 : 1; });
     for (const side of [0, 1]) {
-      const list = live.filter((t) => t.side === side); const wall = WALLS[side]; if (!list.length) continue;
+      const list = live.filter((t) => t.side === side); if (!list.length) continue;
+      const wall = { ...WALLS[side], x: WALLS[side].x + (side ? 0 : this.insetTo), w: WALLS[side].w - this.insetTo };
       const g = grid(list.length, wall);
       const used = g.rows * g.h + (g.rows - 1) * g.gap; const top = wall.y + (wall.h - used) / 2;
       list.forEach((t, i) => {
@@ -151,6 +158,7 @@ export class Scene {
   update(dt) {
     this.t += dt; this.ambient = Math.max(0, this.ambient - dt * 14);
     this.shake = Math.max(0, this.shake - dt * 42); this.press = Math.max(0, this.press - dt * 1.4);
+    if (this.inset < this.insetTo) { this.inset = Math.min(this.insetTo, this.inset + dt * 17); this.shake = Math.max(this.shake, 3); if (Math.random() < 0.5) this.puff(Math.random() < 0.5 ? this.inset : W - this.inset, 60 + Math.random() * 650, 1, 1.2); }
     const e = 1 - Math.exp(-dt * 9);
     for (const t of this.tiles) { for (const k of ['x', 'y', 'w', 'h']) t[k] += (t[`t${k}`] - t[k]) * e; t.bump = Math.max(0, t.bump - dt * 2.4); t.hit = Math.max(0, t.hit - dt * 3.5); }
     for (const s of this.shots) { s.t += dt / s.dur; if (s.t >= 1 && s.done) s.done(); }
@@ -185,6 +193,10 @@ export class Scene {
         const q = Math.max(7, t.w * 0.2); const o = 2 + Math.sin(this.t * 6) * 1.2; b.strokeStyle = ACCENT; b.lineWidth = 3; b.beginPath();
         for (const [cx, cy, dx, dy] of [[x - o, y - o, 1, 1], [x + t.w + o, y - o, -1, 1], [x - o, y + t.h + o, 1, -1], [x + t.w + o, y + t.h + o, -1, -1]]) { b.moveTo(cx + dx * q, cy); b.lineTo(cx, cy); b.lineTo(cx, cy + dy * q); } b.stroke();
       }
+    }
+    if (this.inset > 0) for (const i of [0, 1]) {
+      const x = i ? W - this.inset : this.inset - 100; b.drawImage(this.sides[i], x, 0, 100, H);
+      const g = b.createLinearGradient(i ? x : x + 100, 0, i ? x - 34 : x + 134, 0); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(i ? x - 34 : x + 100, 0, 34, H);
     }
     // the swinging work light
     const a = 0.05 + Math.sin(this.t * 13) * 0.006 + (Math.sin(this.t * 0.7) > 0.985 ? -0.03 : 0); const swing = Math.sin(this.t * 0.8) * 60;

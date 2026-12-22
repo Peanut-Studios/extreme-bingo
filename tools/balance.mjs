@@ -1,4 +1,4 @@
-// Bot games per sublevel: places, wins, round lengths. Usage: node tools/balance.mjs [games] [level]
+// Bot games per floor: places, wins, round lengths. Usage: node tools/balance.mjs [games] [level]
 import { Match } from '../game/js/logic.js';
 import { Bot } from '../game/js/bot.js';
 import { LEVELS } from '../game/js/data.js';

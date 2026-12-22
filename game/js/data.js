@@ -37,19 +37,23 @@ export const ROUNDS = [
 ];
 export const DUEL_EVERY = 0.7; // the last two cards
 
-// Deeper sublevels: better rivals, less help. skill = [low, high] of the crowd, pros = how many rivals play near perfectly.
+// You wake up on the deepest level and climb. Higher levels: better rivals, less help.
+// skill = [low, high] of the crowd, pros = how many rivals play near perfectly. bolts = bolts to cut before its door opens.
 // heavy = the ceiling grows this much sooner.
 // hint = seconds before a number you missed starts to glow (0 = never).
 export const LEVELS = [
-  { id: 'laundry', name: 'THE LAUNDRY', cred: 0, skill: [0.0, 0.45], pros: 4, hint: 1.6, boss: 'Ethel Unleaded', light: '#e8a33a', wall: '#4a463f', blurb: 'Folding tables, bad lighting, worse people.' },
-  { id: 'carpark', name: 'THE CAR PARK', cred: 60, skill: [0.1, 0.55], pros: 5, hint: 2.6, heavy: 0.9, boss: 'Big Norm', light: '#c9d46a', wall: '#42453d', blurb: 'Bring your own chair.' },
-  { id: 'boiler', name: 'THE BOILER ROOM', cred: 160, skill: [0.2, 0.68], pros: 9, hint: 0, heavy: 0.8, boss: 'Hot Flash Hilda', light: '#f0642c', wall: '#46382f', blurb: 'Twice the bombs. Do not touch the pipes.', bombs: 2 },
-  { id: 'morgue', name: 'THE MORGUE', cred: 320, skill: [0.32, 0.8], pros: 14, hint: 0, heavy: 0.65, boss: 'Cold Harold', light: '#8fc3cf', wall: '#3b4347', blurb: 'Quiet crowd. They have done this before.' },
-  { id: 'vault', name: 'THE VAULT', cred: 550, skill: [0.45, 0.92], pros: 22, hint: 0, heavy: 0.6, boss: 'The Matriarch', light: '#e6e0d2', wall: '#35332f', blurb: 'Nobody has ever cashed out.' },
+  { id: 'cells', floor: -5, name: 'THE CELLS', bolts: 0, skill: [0.0, 0.45], pros: 4, hint: 1.6, boss: 'Ethel Unleaded', light: '#e8a33a', wall: '#4a463f', blurb: 'You woke up here. So did they.' },
+  { id: 'morgue', floor: -4, name: 'THE MORGUE', bolts: 60, skill: [0.1, 0.55], pros: 5, hint: 2.6, heavy: 0.9, boss: 'Cold Harold', light: '#8fc3cf', wall: '#3b4347', blurb: 'Quiet crowd. Cold chairs.' },
+  { id: 'boiler', floor: -3, name: 'THE BOILER ROOM', bolts: 160, skill: [0.2, 0.68], pros: 9, hint: 0, heavy: 0.8, boss: 'Hot Flash Hilda', light: '#f0642c', wall: '#46382f', blurb: 'Twice the bombs. Do not touch the pipes.', bombs: 2 },
+  { id: 'laundry', floor: -2, name: 'THE LAUNDRY', bolts: 320, skill: [0.32, 0.8], pros: 14, hint: 0, heavy: 0.65, boss: 'The Matriarch', light: '#c9d46a', wall: '#42453d', blurb: 'They have done this for years.' },
+  { id: 'carpark', floor: -1, name: 'THE CAR PARK', bolts: 550, skill: [0.45, 0.92], pros: 22, hint: 0, heavy: 0.6, boss: 'The Warden', light: '#e6e0d2', wall: '#45433e', blurb: 'You can hear traffic. Win here and you are out.' },
 ];
 
-// Cred for a finish: [best place that counts, cred].
-export const CRED = [[1, 60], [3, 35], [10, 22], [25, 12], [50, 6], [100, 2]];
+// Bolts cut for a finish: [best place that counts, bolts]. Every KO cuts one more.
+export const BOLTS = [[1, 60], [3, 35], [10, 22], [25, 12], [50, 6], [100, 2]];
+
+// How far the side walls have moved in, per round, in stage pixels.
+export const WALLS_IN = [0, 26, 54, 88];
 
 // Contraband. Every id is a rule in logic.js.
 export const PERKS = {
@@ -91,11 +95,11 @@ export const MARKERS = [
   { id: 'mint', name: 'DENTURE MINT', shape: 'ring', ink: '#2d7a5c', need: ['top10', 1], how: 'Reach the final 10' },
   { id: 'lipstick', name: 'LAST KISS', shape: 'lips', ink: '#b0264f', need: ['triples', 5], how: 'Call 5 triples or bigger' },
   { id: 'cat', name: 'CAT', shape: 'paw-print', ink: '#5b3f8c', need: ['bestStreak', 40], how: 'Mark 40 in a row' },
-  { id: 'crown', name: 'LAST CARD', shape: 'crown', ink: '#9a6a00', need: ['wins', 1], how: 'Win a game' },
+  { id: 'key', name: 'THE KEY', shape: 'key', ink: '#9a6a00', need: ['escapes', 1], how: 'Get out' },
 ];
 
 export const FIRST = ['Agnes', 'Albert', 'Arthur', 'Barb', 'Beryl', 'Bernard', 'Bettie', 'Blanche', 'Brenda', 'Cecil', 'Clive', 'Constance', 'Cyril', 'Dennis', 'Dolores', 'Doreen', 'Doris', 'Dot', 'Edith', 'Edna', 'Elsie', 'Ernie', 'Eunice', 'Fern', 'Flo', 'Frank', 'Gene', 'George', 'Gertie', 'Gladys', 'Gloria', 'Gus', 'Hank', 'Hazel', 'Herb', 'Ida', 'Irene', 'Irma', 'Iris', 'Ivan', 'Jean', 'Joyce', 'Judith', 'June', 'Ken', 'Lenny', 'Lou', 'Mabel', 'Marge', 'Marv', 'Maude', 'Maureen', 'Mavis', 'Merle', 'Mildred', 'Mitzi', 'Mort', 'Muriel', 'Myrtle', 'Nora', 'Olga', 'Opal', 'Otto', 'Pam', 'Patsy', 'Pearl', 'Peg', 'Phyllis', 'Ralph', 'Reg', 'Rita', 'Ron', 'Rosemary', 'Roy', 'Ruth', 'Shirl', 'Sid', 'Stan', 'Sylvia', 'Ted', 'Thelma', 'Trudy', 'Vera', 'Vern', 'Vince', 'Viv', 'Wally', 'Wanda', 'Wilma', 'Winnie', 'Yvonne', 'Zelda'];
 export const NICK = ['Bad Hip', 'Bone Saw', 'Brick', 'Bunion', 'Cement', 'Chain Smoke', 'Cold Tea', 'Crowbar', 'Dead Eye', 'Denture', 'Dirty', 'Fast Hands', 'Fingers', 'Gravel', 'Grudge', 'Hammer', 'Hacksaw', 'Iron Lung', 'Knuckles', 'Last Call', 'Loose Cannon', 'Mad Dog', 'Mean', 'No Mercy', 'No Refunds', 'One Eye', 'Parole', 'Pickaxe', 'Prune', 'Rat Trap', 'Razor', 'Rusty', 'Sawdust', 'Shanks', 'Six Fingers', 'Slab', 'Sour', 'Tax Fraud', 'The Vice', 'Tombstone', 'Two Canes', 'Warden'];
 
 // Icons the interface uses besides the contraband (tools/import_icons.mjs reads names from the code).
-export const UI_ICONS = ['flat-hammer', 'rolling-bomb', 'cog', 'crosshair', 'crown', 'help', 'chalk-outline-murder'];
+export const UI_ICONS = ['flat-hammer', 'rolling-bomb', 'cog'];

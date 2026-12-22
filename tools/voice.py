@@ -23,13 +23,15 @@ SPOKEN = {"B": "Bee", "I": "Eye", "N": "En", "G": "Gee", "O": "Oh"}
 calls = {f"n{i + 1}": f"{SPOKEN['BINGO'[i // 7]]}, {WORDS[i]}." for i in range(35)}
 lines = {
     "gold": "Gold ball.", "bomb": "Bomb!",
-    "eyes": "Eyes down.", "pick": "Pick your contraband.",
+    "pick": "Pick your contraband.",
     "r0": "Intake. Eyes down.", "r1": "Lockdown. Fifty left.", "r2": "Crush. Twenty five left.", "r3": "The pit. Ten left.",
     "duel": "Two cards left. Finish it.",
     "b1": "Bingo!", "b2": "Double!", "b3": "Triple!", "b4": "Quadruple!", "b5": "Massacre!",
     "ceiling": "Ceiling!", "danger": "You are running out of lines.",
     "ko1": "Buried.", "ko2": "Into the wall.", "ko3": "Entombed.", "ko4": "Next.",
-    "dead": "You are entombed.", "win": "Last card standing. Bingo.", "rites": "Not yet.",
+    "dead": "You are entombed.", "win": "Last card standing. You live.", "rites": "Not yet.",
+    "nobody": "Nobody leaves. Sit down.", "wake": "Good morning. Sit down.", "door": "The door is open. One level up.", "out": "You may leave.",
+    "walls": "The walls are moving.",
 }
 
 

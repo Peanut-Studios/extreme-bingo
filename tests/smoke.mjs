@@ -32,8 +32,10 @@ const clickOn = async (page, sel) => {
   await page.mouse.click(...at); return true;
 };
 
-try {
+async function wholeMatch() {
   const page = await open('?manual&seed=4242');
+  await page.waitForTimeout(5600); await shot(page, '0-wake');
+  await page.click('[data-act="wake"]');
   await page.waitForTimeout(300); await shot(page, '1-title');
   await page.evaluate(async () => {
     const { Bot } = await import('./js/bot.js');
@@ -64,15 +66,15 @@ try {
   }
   await page.waitForSelector('#modal.on [data-act="start"]', { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(400); await shot(page, '8-over');
-  const r = await page.evaluate(() => { const p = window.__pw.state.match.players[0]; return { phase: window.__pw.state.phase, place: p.place, kos: p.kos, bingos: p.bingos, marks: p.marks, games: window.__pw.save.stats.games, cred: window.__pw.save.cred }; });
+  const r = await page.evaluate(() => { const p = window.__pw.state.match.players[0]; return { phase: window.__pw.state.phase, place: p.place, kos: p.kos, bingos: p.bingos, marks: p.marks, games: window.__pw.save.stats.games, bolts: window.__pw.save.bolts }; });
   console.log(`smoke: place ${r.place}, ${r.kos} KOs, ${r.bingos} bingos, ${r.marks} marks, clicks ${JSON.stringify(did)}`);
   check(r.phase === 'over' && r.place >= 1, 'the bot plays a whole match by clicking the real page');
   check(r.bingos >= 3 && r.marks >= 20, 'marking and slamming work in the browser');
   check(did.pick >= 1 && did.slam === r.bingos, 'every slam click cashed a bingo');
   check(missed === 0, 'everything the bot clicks is on the page');
-  check(r.games === 1 && r.cred > 0, 'the result is recorded');
+  check(r.games === 1 && r.bolts > 0, 'the result is recorded');
   await page.click('#modal [data-act="start"]'); await page.waitForTimeout(200);
-  check(await page.evaluate(() => window.__pw.state.phase === 'play' && window.__pw.state.match.aliveCount === 100), 'RUN IT BACK starts a fresh match');
+  check(await page.evaluate(() => window.__pw.state.phase === 'play' && window.__pw.state.match.aliveCount === 100), 'the next day starts a fresh match');
   await page.evaluate(() => { window.__pw.act.pick(0); window.__pw.advance(2.5); });
   await clickOn(page, '[data-aim="payback"]');
   const aim1 = await page.evaluate(() => window.__pw.state.match.players[0].aim);
@@ -84,17 +86,33 @@ try {
   await page.click('[data-act="quit"]');
   check(await page.isVisible('#title.on [data-act="start"]'), 'quitting goes back to the title');
   await page.reload(); await page.waitForSelector('body[data-ready="1"]');
-  check((await page.evaluate(() => window.__pw.save.cred)) === r.cred, 'progress is still there after a reload');
+  check((await page.evaluate(() => window.__pw.save.bolts)) === r.bolts, 'progress is still there after a reload');
   await page.close();
+}
 
-  // The real clock, on a phone-sized window.
+// Winning on the top level gets you out.
+async function wayOut() {
+  const last = await open('?manual&seed=5&level=4');
+  await last.evaluate(() => { const w = window.__pw; w.start(); w.act.pick(0); const g = w.state.match; g.startRound(); g.hold = 0;
+    for (const p of g.players.slice(2)) g.entomb(p);
+    const q = g.players[1]; q.card.st = q.card.st.map((v, i) => (i > 1 && i !== 12 ? 2 : v)); q.inbox = [{ from: 0, n: 3, t: 0 }];
+    w.advance(3); });
+  await last.waitForSelector('#story.on.bright [data-act="outside"]'); await last.waitForTimeout(2600); await shot(last, '11-out');
+  check(await last.evaluate(() => window.__pw.save.stats.escapes === 1), 'winning on the top level gets you out');
+  await last.close();
+}
+
+// The real clock, on a phone-sized window.
+async function phoneWindow() {
   const phone = await open('?seed=7', { width: 844, height: 390 });
-  await phone.click('[data-act="start"]'); await phone.waitForTimeout(500); await phone.keyboard.press('1');
+  await phone.click('[data-act="wake"]'); await phone.click('[data-act="start"]'); await phone.waitForTimeout(500); await phone.keyboard.press('1');
   await phone.waitForFunction(() => window.__pw.state.match.belt.length >= 2, null, { timeout: 30000 });
   await shot(phone, '10-phone');
   check(await phone.evaluate(() => window.__pw.state.match.phase === 'play'), 'the match runs by itself on a small screen');
   await phone.close();
-} catch (e) { failures.push(String(e)); console.log(`FAIL ${e}`); }
+}
+
+await Promise.all([wholeMatch, wayOut, phoneWindow].map((f) => f().catch((e) => check(false, `${f.name}: ${e}`))));
 check(errors.length === 0, `no script errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 await browser.close(); server.close();
 if (failures.length) { console.log('SMOKE FAIL'); process.exit(1); }
