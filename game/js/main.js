@@ -163,12 +163,19 @@ function advance(dt) {
   if (g.phase === 'turn' && you().alive && you().card.alive(g.falling(you())) <= 2) { heart -= dt; if (heart <= 0) { heart = 1; audio.play('heart', { gain: 1 }); } }
 }
 
-let last = performance.now();
+// The screen is redrawn only as often as it needs: up to 60 times a second while something moves,
+// 20 while only the lamp swings, 4 while paused. Fast monitors do not cost more.
+const FPS = { busy: 60, rest: 20, paused: 4 };
+let last = performance.now(); let poke = true; // poke = you did something, so answer on the next frame
+for (const k of ['pointerdown', 'pointerup', 'keydown']) document.addEventListener(k, () => { poke = true; });
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame);
+  const g = state.match; const busy = scene.busy() || (g && state.phase === 'play' && g.phase === 'rivals');
+  const fps = state.paused ? FPS.paused : busy ? FPS.busy : FPS.rest;
+  if (!poke && now - last < 1000 / fps - 3) return;
+  const dt = Math.min(0.1, Math.max(0, now - last) / 1000); last = now; poke = false;
   if (!manual) advance(dt);
   view(state.paused ? 0 : dt);
-  requestAnimationFrame(frame);
 }
 
 function view(dt) {
@@ -248,11 +255,13 @@ document.addEventListener('keydown', (ev) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && !manual) pause(true); });
 
 document.addEventListener('mousemove', (ev) => {
+  const was = hover;
   const el = ev.target.closest && ev.target.closest('[data-tip]'); let html = el && !(drag && drag.on) ? el.dataset.tip : ''; hover = -1;
   if (!el && live() && ['back', 'play'].includes(ev.target.id)) {
     const q = scene.tileAt(...point(ev)); const g = state.match;
     if (q && q.big) { hover = q.p.id; const pow = g.power(q.p); const t = g.players[q.p.aimAt]; html = `<h4>${q.p.name}</h4>${q.p.card.alive()} lines left, ${q.p.kos} KO${q.p.kos === 1 ? '' : 's'}.${pow.n ? ` Holds a bingo worth ${pow.total} slabs.` : ''}${t ? ` Looks at ${t.id === ME ? 'you' : t.name}.` : ''}<br>Click to aim at them.`; } else if (q) html = `<h4>${q.p.name}</h4>At another table. They sit down here when a chair is free.`;
   }
+  if (hover !== was) poke = true;
   tip.classList.toggle('on', !!html); if (!html) return;
   if (tip.dataset.h !== html) { tip.innerHTML = html; tip.dataset.h = html; }
   tip.style.left = `${Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 16)}px`; tip.style.top = `${ev.clientY > innerHeight * 0.7 ? ev.clientY - tip.offsetHeight - 14 : ev.clientY + 18}px`;
@@ -261,7 +270,7 @@ document.addEventListener('mousemove', (ev) => {
 function fit() {
   scale = Math.min(innerWidth / 1280, innerHeight / 720); left = (innerWidth - 1280 * scale) / 2; top = (innerHeight - 720 * scale) / 2;
   Object.assign($('stage').style, { transform: `scale(${scale})`, left: `${left}px`, top: `${top}px` });
-  scene.resize(scale, Math.min(2, devicePixelRatio || 1));
+  scene.resize(scale, Math.min(2, devicePixelRatio || 1)); poke = true;
 }
 
 await Promise.all([loadSave(), document.fonts.load("900 40px 'Big Shoulders'"), document.fonts.load("900 40px 'Big Shoulders Stencil'"), document.fonts.load("400 12px 'Martian Mono'")]);

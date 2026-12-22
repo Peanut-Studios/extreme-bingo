@@ -27,7 +27,7 @@ function grid(n, wall) {
 export class Scene {
   constructor(back, front) {
     this.back = back; this.front = front; this.b = back.getContext('2d'); this.f = front.getContext('2d');
-    this.t = 0; this.k = 1; this.shake = 0; this.shakeOn = true;
+    this.t = 0; this.draws = 0; this.used = true; this.k = 1; this.shake = 0; this.shakeOn = true;
     this.tiles = []; this.shots = []; this.dust = []; this.bits = []; this.rings = []; this.words = [];
     this.soft = canvas(64, 64); { const c = this.soft.getContext('2d'); const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(158,149,132,.9)'); g.addColorStop(0.5, 'rgba(140,132,116,.4)'); g.addColorStop(1, 'rgba(130,122,106,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
     this.level = 0; this.wall = null; this.ambient = 0; this.press = 0; this.inset = 0; this.insetTo = 0;
@@ -35,7 +35,7 @@ export class Scene {
   }
 
   resize(scale, dpr) {
-    const k = Math.min(3, scale * dpr);
+    const k = Math.min(2, scale * dpr); // above 1440p the walls are scaled up: 4K canvases cost a lot and show no more
     if (Math.abs(k - this.k) < 0.001 && this.wall) return;
     this.k = k;
     for (const cv of [this.back, this.front]) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
@@ -210,9 +210,16 @@ export class Scene {
     this.words = this.words.filter((q) => q.t < 1);
   }
 
+  // Is anything moving besides the lamp? If not, main.js redraws less often.
+  busy() {
+    return this.shake > 0 || this.press > 0 || this.inset < this.insetTo || this.flying()
+      || this.tiles.some((t) => !t.gone && (t.dirty || t.bump > 0 || t.hit > 0 || Math.abs(t.tx - t.x) + Math.abs(t.ty - t.y) + Math.abs(t.tw - t.w) > 0.3));
+  }
+  flying() { return this.shots.length + this.dust.length + this.bits.length + this.rings.length + this.words.length > 0; }
+
   // aimed = the rival your next bingo hits; hover = id under the pointer
   draw(aimed = -1, hover = -1) {
-    const b = this.b; const f = this.f; const k = this.k;
+    const b = this.b; const f = this.f; const k = this.k; this.draws += 1;
     const amp = this.shakeOn ? this.shake : 0; const sx = (Math.random() - 0.5) * amp; const sy = (Math.random() - 0.5) * amp;
     this.offset = [sx, sy];
     b.setTransform(1, 0, 0, 1, 0, 0); if (this.wall) b.drawImage(this.wall, 0, 0);
@@ -240,6 +247,8 @@ export class Scene {
     const a = 0.05 + Math.sin(this.t * 13) * 0.006 + (Math.sin(this.t * 0.7) > 0.985 ? -0.03 : 0); const swing = Math.sin(this.t * 0.8) * 60;
     b.save(); b.globalCompositeOperation = 'screen'; b.globalAlpha = Math.max(0, a) * 2; b.fillStyle = LEVELS[this.level].light; b.beginPath(); b.moveTo(610, 40); b.lineTo(670, 40); b.lineTo(1010 + swing, 720); b.lineTo(270 + swing, 720); b.closePath(); b.fill(); b.restore();
 
+    // the front canvas is empty most of the time: clear it once, then leave it alone
+    const fly = this.flying(); if (!fly && !this.used) return; this.used = fly;
     f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, f.canvas.width, f.canvas.height); f.setTransform(k, 0, 0, k, 0, 0);
     for (const r of this.rings) { const q = 1 - (1 - r.t) ** 3; f.strokeStyle = `rgba(${r.color},${(1 - r.t) * 0.8})`; f.lineWidth = (r.big ? 14 + r.big * 4 : 7) * (1 - r.t); const s = (r.big ? 230 + r.big * 90 : 62) * q; f.strokeRect(r.x - s, r.y - s, s * 2, s * 2); }
     for (const s of this.shots) {

@@ -13,6 +13,8 @@
 | `save.js` | stats, bolts, days, settings (localStorage + IndexedDB) |
 | `main.js` | the pace of the rivals' turns, input, and what each event looks and sounds like |
 
+Redraws: `main.js` draws up to 60 times a second only while `scene.busy()` or the rivals play, 20 while only the lamp swings, 4 while paused. A new animation in `scene.js` must show up in `busy()`. Anything that has to answer at once sets `poke`.
+
 ## Match
 - `new Match({ seed, level, humans, names })`. `phase` is `break` (pick contraband), `turn` (people play) or `rivals`. `events` collects what happened; the page empties it.
 - Commands, the only way a seat changes anything: `play(id, ballId, cell)`, `undo(id)`, `respin(id)`, `slam(id, cover)`, `aim(id, rival)`, `end(id)`, `pick(id, index)`.

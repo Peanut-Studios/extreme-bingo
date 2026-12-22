@@ -78,7 +78,7 @@ svg { display: block; fill: currentColor; }
 .cell.mark .ink { opacity: .88; animation: stamp .16s cubic-bezier(.2,1.6,.4,1); }
 .cell.mark > b { opacity: .5; }
 .cell.free { background: var(--black); } .cell.free > b { color: var(--hazard); font: 900 21px/74px var(--stencil); letter-spacing: 1px; }
-.cell.hot { box-shadow: inset 0 0 0 5px var(--hazard); animation: hot .7s infinite; }
+.cell.hot { box-shadow: inset 0 0 0 5px var(--hazard); animation: hot .7s steps(2) infinite; }
 .cell.hard .ink { opacity: 1; filter: drop-shadow(0 0 0 #000); } .cell.hard { background-color: #f0b400; background-blend-mode: multiply; }
 .cell .block { position: absolute; inset: -3px; display: none; background-size: cover; box-shadow: 0 5px 8px rgba(0,0,0,.6); pointer-events: none; }
 .cell.slab .block { display: block; animation: drop .2s cubic-bezier(.6,0,1,1); }
@@ -105,7 +105,7 @@ svg { display: block; fill: currentColor; }
 .slam, .cover { position: absolute; left: 437px; top: 592px; width: 406px; height: 72px; background: var(--conc) center/512px; color: #12100e; display: flex; align-items: center; justify-content: center; gap: 14px; box-shadow: inset 0 -9px 0 rgba(0,0,0,.55), inset 0 3px 0 rgba(255,245,220,.2), 0 8px 14px rgba(0,0,0,.6); }
 .slam b { font: 900 60px/56px var(--stencil); letter-spacing: 2px; margin-top: -8px; } .slam span { font-size: 12px; text-align: left; line-height: 16px; margin-top: -7px; max-width: 170px; }
 .slam:not(.on) b { opacity: .55; } .slam:not(.on) span { color: var(--bone); background: var(--black); padding: 3px 9px; max-width: none; }
-.slam.on { background: var(--hazard); color: var(--black); animation: ready .9s infinite; } .slam.on span { font-weight: 600; }
+.slam.on { background: var(--hazard); color: var(--black); animation: ready .9s steps(2) infinite; } .slam.on span { font-weight: 600; }
 .slam.on:active, .cover:active { transform: translateY(6px); box-shadow: inset 0 -3px 0 rgba(0,0,0,.55); }
 .cover { display: none; left: 713px; width: 130px; background: var(--paper); flex-direction: column; gap: 0; } .cover b { font: 900 30px/30px var(--stencil); margin-top: -6px; } .cover span { font-size: 11px; line-height: 14px; font-weight: 600; } .cover:hover { background: #efe6d2; }
 .covering .cover { display: flex; } .covering .slam { width: 270px; } .covering .slam b { font-size: 44px; } .covering .slam span { font-size: 11px; }

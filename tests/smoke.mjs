@@ -124,6 +124,11 @@ async function phoneWindow() {
   await phone.keyboard.press('Enter');
   await phone.waitForFunction(() => window.__pw.state.match.turn === 2 && window.__pw.state.match.phase === 'turn', null, { timeout: 30000 });
   check(true, 'the rivals play by themselves on a small screen');
+  // A resting screen must not keep a graphics card busy.
+  await phone.waitForFunction(() => !window.__pw.scene.busy(), null, { timeout: 15000 });
+  const rate = async () => phone.evaluate(async () => { const { scene } = window.__pw; const n = scene.draws; const t = performance.now(); await new Promise((r) => setTimeout(r, 2000)); return (scene.draws - n) / ((performance.now() - t) / 1000); });
+  const rest = await rate(); await phone.keyboard.press('Escape'); await phone.waitForTimeout(300); const paused = await rate();
+  check(rest < 25 && paused < 8, `the game rests while you think (${rest.toFixed(0)} redraws a second, ${paused.toFixed(0)} paused)`);
   await phone.close();
 }
 
