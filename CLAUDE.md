@@ -3,7 +3,7 @@
 This repo is one small game made from the studio web template (`MiBingy/web-game-template`). Read `GAME.md` first: it is the design and the scope.
 
 ## Scope (jam rules)
-- One core mechanic, one screen. A match is 3 to 6 minutes (z lifted the size limit for games on 2026-12-16).
+- One core mechanic, one screen. A match is 25 to 45 turns, about 4 to 8 minutes (z lifted the size limit for games on 2026-12-16).
 - Cut features before cutting polish. If it is not in `GAME.md`, it is out of scope.
 
 ## Stack and layout
@@ -18,8 +18,9 @@ This repo is one small game made from the studio web template (`MiBingy/web-game
 - Type: Big Shoulders (numbers, buttons), Big Shoulders Stencil (stamped words), Martian Mono (small text).
 - Rivals are mugshots drawn in code (`mugs.js`) from one number. Textures come from `concrete.js`. The only image-like files are fonts.
 - Everything sits on a fixed 1280x720 stage that is scaled to the window.
-- Never cover the player's card while balls are moving: words over it last about half a second, and round banners play while the match holds (`RULES.hold`).
-- Sound must have no delay: effects are rendered to buffers at start (`audio.js`). The beat follows the ball calls.
+- No reflexes and no hidden hits: z rejected the real-time v1 as spam clicking. Nothing runs on a clock, and every slab is shown over its cell a turn before it lands.
+- Words over the player's card last about half a second.
+- Sound must have no delay: effects are rendered to buffers at start (`audio.js`). The beat runs on its own and speeds up each round.
 - Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.
 
 ## Done means

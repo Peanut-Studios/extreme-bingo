@@ -1,124 +1,92 @@
-// The rivals. An AI seat uses the same commands as a person: it sees a ball, takes a moment,
-// marks (or misses) it, and decides when to slam. skill 0..1 sets speed, care and greed.
-import { OPEN, SLAB } from './card.js';
-
-const AIM_LIST = ['random', 'random', 'random', 'weakest', 'payback', 'leader'];
+// The rivals. An AI seat uses the same commands as a person. It tries every ball on every cell, keeps the one that
+// leaves the best card, then decides to cash, block or hold. skill 0..1: how often it just plays anywhere.
+import { OPEN, MARK, SLAB, FREE, BLAST } from './card.js';
+import { RULES } from './data.js';
 
 export function makeMind(skill, rng) {
-  const greed = rng.next() < 0.3 + skill * 0.4 ? (rng.next() < 0.3 ? 3 : 2) : 1;
   return {
-    skill, greed,
-    see: 0.5 + skill * 0.47, // chance to notice a ball
-    react: 3.4 - skill * 2.5, // average seconds to mark it
-    patience: 4 + rng.next() * 9, // seconds it holds finished lines for one more
-    todo: [], // {t, type, cell, n, ball}
+    skill,
+    greed: rng.next() < 0.25 + skill * 0.45 ? (rng.next() < 0.25 ? 3 : 2) : 1, // lines it wants before it cashes
+    patience: rng.int(1, 3), // turns it holds a finished line
     held: 0,
-    tick: rng.next() * 0.3,
-    pickAt: 3 + rng.next() * 7,
-    aims: rng.pick(AIM_LIST),
-    dodge: 0.3 + skill * 0.7, // chance to answer slabs in the inbox in time
-    noticed: 0,
+    aims: rng.pick(['random', 'random', 'weakest', 'weakest', 'payback', 'leader']),
   };
 }
 
-const delay = (m, p) => m.react * (0.45 + p.next() * 1.1);
+const NEED = [0, 9, 3.4, 1.3, 0.5, 0.2]; // worth of a line by how many marks it still needs
 
-export function onCall(match, p, ball) {
-  const m = p.mind; const rng = match.rng;
-  if (rng.next() > m.see) return;
-  if (ball.kind === 'bomb') { m.todo.push({ t: delay(m, rng), type: 'defuse', ball: ball.id }); return; }
-  const wild = match.wild(p, ball);
-  const cell = ball.kind === 'num' ? p.card.find(ball.n) : -1;
-  if (cell >= 0 && p.card.st[cell] === OPEN) m.todo.push({ t: delay(m, rng), type: 'mark', n: ball.n });
-  else for (let k = 0; k < wild; k++) m.todo.push({ t: delay(m, rng) + k * 0.4, type: 'wild', ball: ball.id });
-}
-
-// The card got new numbers: some may already be on the belt.
-export function onDeal(match, p) {
-  const m = p.mind; const rng = match.rng;
-  for (const b of match.belt.slice(0, match.beltFor(p) - 1)) {
-    if (b.kind !== 'num' || p.used[b.id]) continue;
-    const c = p.card.find(b.n);
-    if (c < 0 || p.card.st[c] !== OPEN || m.todo.some((x) => x.n === b.n)) continue;
-    if (rng.next() < m.see * 0.8) m.todo.push({ t: delay(m, rng), type: 'mark', n: b.n });
-  }
-}
-
-// The open cell that helps most: the one that finishes or nearly finishes a line.
-export function bestCell(card) {
-  let best = -1; let top = -1;
-  for (let i = 0; i < 25; i++) {
-    if (card.st[i] !== OPEN) continue;
-    let v = 0;
-    for (const l of card.lines) {
-      if (!l.includes(i)) continue;
-      let hot = 0; let dead = false;
-      for (const k of l) { if (card.hot(k)) hot += 1; else if (card.st[k] === 2) dead = true; }
-      if (!dead) v += 4 ** (hot + (5 - l.length));
+// How good a card is for its owner. falling = cells where slabs are about to land.
+export function worth(card, falling) {
+  let v = 0; let done = 0; let live = 0; let safe = 0;
+  for (const l of card.lines) {
+    let need = 0; let dead = false; let risk = false;
+    for (const i of l) {
+      const st = card.st[i];
+      if (st === SLAB) { dead = true; break; }
+      if (st === OPEN) need += 1;
+      if (falling.includes(i) && !card.hard[i] && st !== FREE) risk = true;
     }
-    if (v > top) { top = v; best = i; }
+    if (dead) continue;
+    live += 1; if (!risk) safe += 1;
+    if (!need) done += 1; else v += NEED[need] * (risk ? 0.3 : 1);
   }
-  return best;
+  for (let i = 0; i < 25; i++) if (card.st[i] === MARK) v += card.hard[i] ? 1.4 : 0.1;
+  return v + RULES.power[Math.min(done, RULES.power.length - 1)] * 3.2 + 9 * Math.sqrt(live) + 9 * Math.sqrt(safe);
 }
 
-// The slab that hurts most: breaking it brings back or finishes the most lines.
-export function bestSlab(card) {
-  let best = -1; let top = 0;
-  for (let i = 0; i < 25; i++) {
-    if (card.st[i] !== SLAB) continue;
-    let v = 0.1;
-    for (const l of card.lines) {
-      if (!l.includes(i)) continue;
-      let hot = 0; let slabs = 0;
-      for (const k of l) { if (card.hot(k)) hot += 1; else if (card.st[k] === SLAB) slabs += 1; }
-      if (slabs === 1) v += 4 + 3 ** (hot + (5 - l.length)) / 3;
-      else v += 1 / slabs;
-    }
-    if (v > top) { top = v; best = i; }
+// Every legal play with the worth of the card after it, best first.
+export function plays(match, p, careful = true) {
+  const { card } = p; const falling = careful ? match.landing(p) : []; const out = [];
+  for (const b of p.rack) for (let cell = 0; cell < 25; cell++) {
+    const what = match.effect(p, b, cell); if (!what) continue;
+    const was = [];
+    const set = (i, st, hard) => { was.push([i, card.st[i], card.hard[i]]); card.st[i] = st; card.hard[i] = hard; };
+    if (what === 'blast') { for (const i of BLAST[cell]) if (card.st[i] === SLAB) set(i, OPEN, false); } else if (what === 'smash') set(cell, OPEN, false); else set(cell, MARK, what === 'exact');
+    // a gold ball is worth keeping for a cell that matters
+    out.push({ ball: b.id, cell, what, v: worth(card, falling) - (b.kind === 'gold' ? 5 : 0) });
+    for (const [i, st, hard] of was.reverse()) { card.st[i] = st; card.hard[i] = hard; }
   }
-  return best;
+  return out.sort((a, b) => b.v - a.v);
 }
 
-export function think(match, p, dt) {
-  const m = p.mind;
-  if (m.todo.length) {
-    let due = false;
-    for (const x of m.todo) { x.t -= dt; if (x.t <= 0) due = true; }
-    if (due) {
-      const now = m.todo.filter((x) => x.t <= 0);
-      m.todo = m.todo.filter((x) => x.t > 0);
-      for (const x of now) {
-        if (x.type === 'defuse') match.defuse(p.id, x.ball);
-        else {
-          const cell = x.type === 'mark' ? p.card.find(x.n) : bestCell(p.card);
-          const live = match.belt.slice(0, match.beltFor(p)).some((b) => (x.type === 'mark' ? b.n === x.n : b.id === x.ball && match.wild(p, b) > 0) && (x.type !== 'mark' || !p.used[b.id]));
-          if (cell >= 0 && live && p.card.st[cell] === OPEN) match.mark(p.id, cell);
-        }
-      }
-    }
-  }
-  m.tick -= dt;
-  if (m.tick > 0) return;
-  m.tick += 0.3;
-  if (p.hammers > 0 && match.rng.next() < 0.12 + m.skill * 0.4) {
-    const c = bestSlab(p.card);
-    if (c >= 0) match.hammer(p.id, c);
-  }
-  const n = p.card.complete().length;
-  if (!n) { m.held = 0; return; }
-  m.held += 0.3;
-  const pending = p.inbox.reduce((s, e) => s + (e.t < 2.2 ? e.n : 0), 0);
-  const scared = pending > 0 && match.rng.next() < m.dodge * 0.5;
-  if (n >= m.greed || m.held > m.patience || scared || p.card.alive() <= 4) {
-    if (match.rng.next() < 0.35 + m.skill * 0.5) {
-      p.aim = m.aims;
-      match.slam(p.id);
-      m.held = 0;
-    }
-  }
+// '' = hold, 'hit' = cash at the target, 'cover' = cash and block.
+export function cashIn(match, p, greed, tired) {
+  const lines = p.card.complete(); if (!lines.length) return '';
+  const falling = match.landing(p); const now = p.card.alive(); const after = p.card.alive(falling);
+  if (falling.length && (after <= 3 || (after <= 6 && now - after >= 3))) return 'cover';
+  const broken = lines.some((l) => l.some((i) => falling.includes(i) && !p.card.hard[i] && p.card.st[i] !== FREE));
+  return lines.length >= greed || broken || tired || after <= 3 ? 'hit' : '';
 }
 
-const RATE = { knuckles: 3, corners: 3, stamp: 4, loophole: 3, hardhat: 3, marker: 3, rites: 3 };
+export function takeTurn(match, p) {
+  const m = p.mind; const { rng } = match;
+  while (p.plays > 0 && p.rack.length) {
+    const list = plays(match, p, m.skill > 0.4);
+    if (!list.length) { if (!match.respin(p.id)) break; continue; }
+    const at = rng.next() < 0.08 + (1 - m.skill) * 0.5 ? rng.int(0, list.length - 1) : 0;
+    match.play(p.id, list[at].ball, list[at].cell);
+  }
+  if (!p.card.complete().length) { m.held = 0; return; }
+  m.held += 1;
+  let how = cashIn(match, p, m.greed, m.held > m.patience);
+  if (how === 'cover' && rng.next() > 0.35 + m.skill * 0.6) how = 'hit';
+  if (how) { match.slam(p.id, how === 'cover'); m.held = 0; }
+}
+
+// Who this rival looks at this turn. The page shows it.
+export function chooseAim(match, p) {
+  const { rng } = match; const list = match.rivals(p);
+  if (!list.length) return -1;
+  // most keep staring at the same card for a while
+  if (match.canHit(p, p.aimAt) && rng.next() < 0.6) return p.aimAt;
+  const kind = p.mind.aims;
+  if (kind === 'weakest' && rng.next() < 0.5) return match.weakest(p);
+  if (kind === 'leader') { const top = Math.max(...list.map((x) => x.kos)); return rng.pick(list.filter((x) => x.kos === top)).id; }
+  if (kind === 'payback') { const from = p.inbox.map((e) => e.from).filter((id) => match.canHit(p, id)); if (from.length) return rng.pick(from); }
+  return rng.pick(list).id;
+}
+
+const RATE = { knuckles: 3, corners: 3, stamp: 4, loophole: 3, hardhat: 3, marker: 3, rites: 3, belt: 2, salts: 2, tooth: 2 };
 export function choosePerk(p, rng) {
   if (rng.next() > 0.3 + p.mind.skill * 0.6) return rng.int(0, p.offer.length - 1);
   let best = 0;

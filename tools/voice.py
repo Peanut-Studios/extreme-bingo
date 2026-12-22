@@ -32,6 +32,7 @@ lines = {
     "dead": "You are entombed.", "win": "Last card standing. You live.", "rites": "Not yet.",
     "nobody": "Nobody leaves. Sit down.", "wake": "Good morning. Sit down.", "door": "The door is open. One level up.", "out": "You may leave.",
     "walls": "The walls are moving.",
+    "exact": "Dead on.", "cover": "Blocked.", "loaded": "Somebody is loaded.", "next": "Next. Sit down.",
 }
 
 

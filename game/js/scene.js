@@ -2,14 +2,15 @@
 // It only draws. main.js hands it the match and its events. All positions are in the 1280x720 stage.
 import { paintWall, concrete, slab, crack, canvas } from './concrete.js';
 import { drawMug, makeLook } from './mugs.js';
-import { LEVELS, WALLS_IN } from './data.js';
+import { LEVELS } from './data.js';
 import { MARK, SLAB, FREE } from './card.js';
 
 export const W = 1280; export const H = 720;
 export const CARD = { x: 437, y: 146, w: 406, cell: 74, gap: 5, pad: 8, head: 32 };
 export const cellAt = (i) => ({ x: CARD.x + CARD.pad + (i % 5) * (CARD.cell + CARD.gap) + CARD.cell / 2, y: CARD.y + CARD.pad + CARD.head + Math.floor(i / 5) * (CARD.cell + CARD.gap) + CARD.cell / 2 });
-const WALLS = [{ x: 10, y: 60, w: 352, h: 650 }, { x: 918, y: 60, w: 352, h: 650 }];
-const INBOX = { x: 401, y: 520 };
+// The rest of the room hangs at the outside, your own table next to your card: 3 rivals on each side.
+const WALLS = [{ x: 8, y: 60, w: 204, h: 650 }, { x: 1068, y: 60, w: 204, h: 650 }];
+const SEATS = 6; const BIG = 0.66;
 const PAPER = '#cfc5b0'; const INK = '#100e0c'; const ACCENT = '#f0b400';
 
 // The biggest tile that fits n tiles on one wall.
@@ -17,7 +18,7 @@ function grid(n, wall) {
   let best = { w: 0 };
   for (let cols = 1; cols <= 8; cols++) {
     const rows = Math.ceil(n / cols); const gap = 5;
-    const w = Math.min((wall.w - gap * (cols - 1)) / cols, ((wall.h - gap * (rows - 1)) / rows) * 0.66, 190);
+    const w = Math.min((wall.w - gap * (cols - 1)) / cols, ((wall.h - gap * (rows - 1)) / rows) * 0.66, 62);
     if (w > best.w) best = { w, h: w / 0.66, cols, rows, gap };
   }
   return best;
@@ -49,35 +50,48 @@ export class Scene {
   }
 
   // The side walls move in every round and never go back.
-  closeIn(round) { this.insetTo = WALLS_IN[round]; }
+  closeIn(to) { this.insetTo = to; }
 
   // ---------- tiles ----------
-  start(match, looks) {
+  start(match, looks, me) {
+    this.match = match; this.me = match.players[me];
     this.shots = []; this.dust = []; this.bits = []; this.rings = []; this.words = []; this.inset = 0; this.insetTo = 0;
-    this.tiles = match.players.slice(1).map((p) => ({ p, look: looks[p.id], x: 640, y: -200, w: 50, h: 76, tx: 0, ty: 0, tw: 50, th: 76, dirty: true, cv: null, bump: 0, hit: 0, gone: false, side: 0 }));
+    this.tiles = match.players.filter((p) => p !== this.me).map((p) => ({ p, look: looks[p.id], x: 640, y: -200, w: 50, h: 76, tx: 0, ty: 0, tw: 50, th: 76, dirty: true, cv: null, bump: 0, hit: 0, gone: false, side: 0, big: false }));
     this.byId = {}; for (const t of this.tiles) this.byId[t.p.id] = t;
+    this.slots = new Array(SEATS).fill(null); // left top to bottom, then right
     this.layout(true);
   }
 
-  // Lays the living rivals out again; the entombed leave the wall.
+  // Lays the living rivals out again; the entombed leave the wall and somebody else takes the chair.
   layout(first = false) {
-    for (const t of this.tiles) if (!t.p.alive) t.gone = true;
-    const live = this.tiles.filter((t) => !t.gone);
-    if (first) live.forEach((t, i) => { t.side = i % 2; });
-    else live.slice().sort((a, b) => a.side - b.side || a.ty - b.ty || a.tx - b.tx).forEach((t, i) => { t.side = i < Math.ceil(live.length / 2) ? 0 : 1; });
+    for (const t of this.tiles) { if (!t.p.alive) t.gone = true; t.big = t.p.alive && t.p.table === this.me.table; }
+    this.slots = this.slots.map((t) => (t && t.big ? t : null));
+    for (const t of this.tiles) if (t.big && !this.slots.includes(t)) { const k = [0, 3, 1, 4, 2, 5].find((i) => !this.slots[i]); if (k !== undefined) this.slots[k] = t; }
+    const crowd = this.tiles.filter((t) => !t.gone && !t.big);
+    // a small table spreads out: at most one side taller than the other by one
+    if (!crowd.length) { const list = this.slots.filter(Boolean); this.slots = new Array(SEATS).fill(null); const half = Math.ceil(list.length / 2); list.forEach((t, i) => { this.slots[i < half ? i : 3 + i - half] = t; }); }
     for (const side of [0, 1]) {
-      const list = live.filter((t) => t.side === side); if (!list.length) continue;
+      const list = this.slots.slice(side * 3, side * 3 + 3).filter(Boolean); if (!list.length) continue;
+      const h = crowd.length || list.length > 2 ? 208 : list.length === 2 ? 300 : 340; const w = h * BIG;
+      const inner = side ? 918 : 362 - w; const mid = side ? 918 + (362 - this.insetTo - w) / 2 : this.insetTo + (362 - this.insetTo - w) / 2;
+      const top = 60 + (650 - list.length * h - (list.length - 1) * 11) / 2;
+      list.forEach((t, i) => this.place(t, crowd.length ? inner : mid, top + i * (h + 11), w, h, first));
+    }
+    if (first) crowd.forEach((t, i) => { t.side = i % 2; });
+    else crowd.slice().sort((a, b) => a.side - b.side || a.ty - b.ty || a.tx - b.tx).forEach((t, i) => { t.side = i < Math.ceil(crowd.length / 2) ? 0 : 1; });
+    for (const side of [0, 1]) {
+      const list = crowd.filter((t) => t.side === side); if (!list.length) continue;
       const wall = { ...WALLS[side], x: WALLS[side].x + (side ? 0 : this.insetTo), w: WALLS[side].w - this.insetTo };
       const g = grid(list.length, wall);
       const used = g.rows * g.h + (g.rows - 1) * g.gap; const top = wall.y + (wall.h - used) / 2;
       list.forEach((t, i) => {
         const row = Math.floor(i / g.cols); const inRow = Math.min(g.cols, list.length - row * g.cols);
         const left = wall.x + (wall.w - (inRow * g.w + (inRow - 1) * g.gap)) / 2;
-        t.tx = left + (i % g.cols) * (g.w + g.gap); t.ty = top + row * (g.h + g.gap); t.tw = g.w; t.th = g.h; t.dirty = true;
-        if (first) { t.x = t.tx; t.y = t.ty - 760 - row * 50; t.w = t.tw; t.h = t.th; }
+        this.place(t, left + (i % g.cols) * (g.w + g.gap), top + row * (g.h + g.gap), g.w, g.h, first);
       });
     }
   }
+  place(t, x, y, w, h, first) { if (Math.abs(t.tw - w) > 0.5) t.dirty = true; Object.assign(t, { tx: x, ty: y, tw: w, th: h }); if (first) Object.assign(t, { x, y: y - 760, w, h, dirty: true }); }
 
   drawTile(t) {
     const k = this.k; const w = t.tw; const h = t.th; const p = t.p;
@@ -97,22 +111,36 @@ export class Scene {
     c.fillStyle = 'rgba(16,14,12,.22)'; c.fillRect(w * 0.72, 0, w * 0.28, h);
     // the card, held up like a booking placard
     const m = w * 0.05; const s = w - m * 2; c.fillStyle = INK; c.fillRect(m - u, cardTop - u, s + 2 * u, h - cardTop); c.fillStyle = PAPER; c.fillRect(m, cardTop, s, s * 0.92);
-    const top = w > 74 ? 11 * u * 0.82 : 0; const ch = (s * 0.92 - top - u) / 5; const cw = (s - u) / 5;
+    const big = t.big; const top = big ? 11 * u * 0.82 : 0; const ch = (s * 0.92 - top - u) / 5; const cw = (s - u) / 5;
     if (top) { c.fillStyle = INK; c.fillRect(m, cardTop, s, top - u * 0.6); c.fillStyle = PAPER; c.font = `800 ${top * 0.72}px 'Big Shoulders'`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.name.toUpperCase(), w / 2, cardTop + top * 0.45, s - 4); }
+    const over = big ? this.match.falling(p) : [];
     for (let i = 0; i < 25; i++) {
       const x = m + u * 0.8 + (i % 5) * cw; const y = cardTop + top + u * 0.8 + Math.floor(i / 5) * ch; const a = cw - u * 0.8; const b = ch - u * 0.8; const st = p.card.st[i];
       if (st === SLAB) { c.fillStyle = '#3c3933'; c.fillRect(x - u * 0.3, y - u * 0.3, a + u * 0.6, b + u * 0.6); c.fillStyle = '#6b665c'; c.fillRect(x - u * 0.3, y - u * 0.3, a + u * 0.6, b * 0.3); } else {
         c.fillStyle = '#bdb29b'; c.fillRect(x, y, a, b);
         if (st === MARK) { c.fillStyle = '#8e1f1a'; c.beginPath(); c.ellipse(x + a / 2, y + b / 2, a * 0.44, b * 0.44, 0, 0, 7); c.fill(); }
+        if (st === MARK && big && p.card.hard[i]) { c.strokeStyle = ACCENT; c.lineWidth = u * 0.9; c.stroke(); }
         if (st === FREE) { c.fillStyle = INK; c.fillRect(x + a * 0.25, y + b * 0.25, a * 0.5, b * 0.5); }
       }
+      if (over.includes(i)) { c.fillStyle = '#c2382c'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + a, y); c.lineTo(x, y + b); c.fill(); c.strokeStyle = '#c2382c'; c.lineWidth = u * 0.9; c.strokeRect(x, y, a, b); }
     }
-    if (p.kos > 0) { const q = 13 * u; c.fillStyle = ACCENT; c.fillRect(w - q, 0, q, q); c.fillStyle = INK; c.font = `900 ${q * 0.9}px 'Big Shoulders'`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.kos, w - q / 2, q * 0.55, q * 0.9); }
-    if (p.boss) { c.fillStyle = ACCENT; c.fillRect(0, 0, w, 2.4 * u); }
+    if (big) {
+      // lines left, as in your own life bar; red ones go when the slabs over the card drop
+      const n = p.card.lines.length; const alive = p.card.alive(); const after = p.card.alive(over); const q = (w - 2 * u) / n;
+      c.fillStyle = INK; c.fillRect(0, 0, w, 5.4 * u);
+      for (let i = 0; i < n; i++) { c.fillStyle = i < after ? '#ece4d2' : i < alive ? '#c2382c' : '#3a362f'; c.fillRect(u + i * q + u * 0.25, u, q - u * 0.5, 3.4 * u); }
+    }
+    if (p.kos > 0) { const q = 13 * u; c.fillStyle = ACCENT; const ky = big ? 5.4 * u : 0; c.fillRect(w - q, ky, q, q); c.fillStyle = INK; c.font = `900 ${q * 0.9}px 'Big Shoulders'`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.kos, w - q / 2, ky + q * 0.55, q * 0.9); }
+    if (big) {
+      // what to watch: a loaded bingo, and whose card it looks at
+      let y = 6.4 * u; const tag = (text, bg, fg) => { c.font = `900 ${6.6 * u}px 'Big Shoulders'`; const tw = c.measureText(text).width + 3.4 * u; c.fillStyle = bg; c.fillRect(0, y, tw, 8.2 * u); c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(text, 1.7 * u, y + 4.5 * u); y += 9 * u; };
+      const pow = this.match.power(p); if (pow.n) tag(`${pow.total} LOADED`, ACCENT, INK);
+      if (p.aimAt === this.me.id) tag('ON YOU', '#c2382c', '#ece4d2');
+    } else if (p.boss) { c.fillStyle = ACCENT; c.fillRect(0, 0, w, 2.4 * u); }
     t.dirty = false;
   }
 
-  center(id) { if (id === 0) return { x: 640, y: 380 }; const t = this.byId[id]; return t ? { x: t.x + t.w / 2, y: t.y + t.h * 0.62 } : { x: 640, y: -40 }; }
+  center(id) { if (id === this.me.id) return { x: 640, y: 380 }; const t = this.byId[id]; return t ? { x: t.x + t.w / 2, y: t.y + t.h * 0.62 } : { x: 640, y: -40 }; }
   tileAt(x, y) { return this.tiles.find((t) => t.p.alive && x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h); }
 
   // ---------- effects ----------
@@ -128,15 +156,18 @@ export class Scene {
     }
   }
 
-  // me = the seat this screen belongs to
-  handle(events, match, me) {
+  handle(events) {
+    const me = this.me.id;
     for (const e of events) {
-      const t = e.id > 0 ? this.byId[e.id] : null;
-      if (t && ['mark', 'land', 'bingo', 'smash', 'swing', 'rites', 'perk'].includes(e.type)) t.dirty = true;
+      const t = this.byId[e.id];
+      if (e.type === 'turn') { for (const q of this.tiles) if (q.p.alive) q.dirty = true; this.layout(); }
+      if (t && t.big) t.dirty = true;
       if (e.type === 'attack') {
-        const own = e.from === me; const at = e.to === me;
-        if (own || at) this.shoot(own ? this.center(0) : this.center(e.from), at ? INBOX : { id: e.to }, e.n, own, () => { const q = this.byId[e.to]; if (q) { q.hit = 1; const c = this.center(e.to); this.puff(c.x, c.y, 7, 0.9); this.chips(c.x, c.y, 5, 0.6); } });
-        else if (this.ambient < 5) { this.ambient += 1; this.shoot(this.center(e.from), { id: e.to }, 1, false, null); }
+        const own = e.from === me; const at = e.to === me; const near = this.byId[own ? e.to : e.from];
+        if (this.byId[e.to] && this.byId[e.to].big) this.byId[e.to].dirty = true;
+        if (at) for (const i of e.cells) this.shoot(this.center(e.from), cellAt(i), 1, false, null);
+        else if (own) this.shoot(this.center(me), { id: e.to }, e.n, true, () => { const q = this.byId[e.to]; if (q) { q.hit = 1; q.dirty = true; const c = this.center(e.to); this.puff(c.x, c.y, 7, 0.9); this.chips(c.x, c.y, 5, 0.6); } });
+        else if ((near && near.big) || this.ambient < 5) { this.ambient += near && near.big ? 0 : 1; this.shoot(this.center(e.from), { id: e.to }, 1, false, null); }
       } else if (e.type === 'ko' && t) {
         t.dirty = true; t.bump = 1; const c = this.center(e.id); const mine = e.by === me;
         this.puff(c.x, c.y, mine ? 22 : 9, mine ? 1.8 : 1); this.chips(c.x, c.y, mine ? 26 : 8, mine ? 1.2 : 0.6);
@@ -144,11 +175,17 @@ export class Scene {
       } else if (e.type === 'ceiling') { this.fromCeiling(70); this.jolt(7 + e.n * 2); this.press = 1; }
       if (e.id !== me) continue;
       if (e.type === 'land') { e.cells.forEach((i) => { const c = cellAt(i); this.puff(c.x, c.y + 24, 9, 1.3); this.chips(c.x, c.y + 20, 6, 0.7); }); if (e.cells.length) this.jolt(5 + e.cells.length * 3); }
-      if (e.type === 'swing') for (const i of [e.cell, ...e.near]) { const c = cellAt(i); this.puff(c.x, c.y, 12, 1.4); this.chips(c.x, c.y, 18, 1.1); this.rings.push({ x: c.x, y: c.y, t: 0.3, color: '240,180,0' }); }
-      if (e.type === 'swing') this.jolt(8);
+      if (e.type === 'land') for (const i of e.held) { const c = cellAt(i); this.chips(c.x, c.y, 16, 1.1); this.puff(c.x, c.y, 6, 1); this.rings.push({ x: c.x, y: c.y, t: 0.3, color: '240,180,0' }); }
+      if (e.type === 'play') {
+        const broke = e.what === 'smash' || e.what === 'blast';
+        if (broke) for (const i of e.cells) { const c = cellAt(i); this.puff(c.x, c.y, 12, 1.4); this.chips(c.x, c.y, 18, 1.1); }
+        if (broke) this.jolt(e.what === 'blast' ? 14 : 7); else this.jolt(e.fresh ? 6 : 1.5);
+        if (e.what === 'exact') { const c = cellAt(e.cell); this.rings.push({ x: c.x, y: c.y, t: 0.2, color: '240,180,0' }); this.chips(c.x, c.y, 8, 0.8, ACCENT); }
+      }
       if (e.type === 'smash' || e.type === 'rites') { e.cells.forEach((i) => { const c = cellAt(i); this.chips(c.x, c.y, 10, 0.9); this.puff(c.x, c.y, 5, 1); }); this.jolt(6); }
       if (e.type === 'bingo') {
         for (const i of e.cells) { const c = cellAt(i); this.chips(c.x, c.y, 5, 1, i % 2 ? PAPER : '#8e1f1a'); }
+        for (const i of e.blocked) { const c = cellAt(i); this.chips(c.x, c.y - 10, 12, 1.1); this.puff(c.x, c.y, 6, 1.1); }
         for (const i of e.smashed) { const c = cellAt(i); this.chips(c.x, c.y, 12, 1); this.puff(c.x, c.y, 6, 1.2); }
         this.rings.push({ x: 640, y: 365, t: 0, color: '240,180,0', big: e.n }); this.jolt(9 + e.n * 5); if (e.n > 1) this.fromCeiling(20 * e.n);
       }
@@ -173,8 +210,8 @@ export class Scene {
     this.words = this.words.filter((q) => q.t < 1);
   }
 
-  // aimed = ids of the rivals your next bingo would hit first; hover = id under the pointer
-  draw(aimed = [], hover = -1) {
+  // aimed = the rival your next bingo hits; hover = id under the pointer
+  draw(aimed = -1, hover = -1) {
     const b = this.b; const f = this.f; const k = this.k;
     const amp = this.shakeOn ? this.shake : 0; const sx = (Math.random() - 0.5) * amp; const sy = (Math.random() - 0.5) * amp;
     this.offset = [sx, sy];
@@ -188,9 +225,10 @@ export class Scene {
       const j = t.hit * 5; const x = t.x + (Math.random() - 0.5) * j; const y = t.y + (Math.random() - 0.5) * j; const g = 1 + t.bump * 0.25;
       b.fillStyle = 'rgba(0,0,0,.45)'; b.fillRect(x + 2.5, y + 3.5, t.w, t.h);
       b.drawImage(t.cv, x - (t.w * (g - 1)) / 2, y - (t.h * (g - 1)) / 2, t.w * g, t.h * g);
+      if (!t.big && t.p.alive) { b.fillStyle = 'rgba(12,10,8,.42)'; b.fillRect(x, y, t.w, t.h); }
       if (t.hit > 0.02) { b.fillStyle = `rgba(255,240,200,${t.hit * 0.4})`; b.fillRect(x, y, t.w, t.h); }
-      if (t.p.alive && (aimed.includes(t.p.id) || hover === t.p.id)) {
-        const q = Math.max(7, t.w * 0.2); const o = 2 + Math.sin(this.t * 6) * 1.2; b.strokeStyle = ACCENT; b.lineWidth = 3; b.beginPath();
+      if (t.p.alive && t.big && (aimed === t.p.id || hover === t.p.id)) {
+        const q = Math.max(7, t.w * 0.2); const o = 2 + Math.sin(this.t * 6) * 1.2; b.strokeStyle = aimed === t.p.id ? ACCENT : PAPER; b.lineWidth = aimed === t.p.id ? 5 : 3; b.beginPath();
         for (const [cx, cy, dx, dy] of [[x - o, y - o, 1, 1], [x + t.w + o, y - o, -1, 1], [x - o, y + t.h + o, 1, -1], [x + t.w + o, y + t.h + o, -1, -1]]) { b.moveTo(cx + dx * q, cy); b.lineTo(cx, cy); b.lineTo(cx, cy + dy * q); } b.stroke();
       }
     }
@@ -208,7 +246,7 @@ export class Scene {
       if (s.t < 0) continue;
       const to = s.to.id !== undefined ? this.center(s.to.id) : s.to; const q = s.t * s.t * (3 - 2 * s.t); const x = s.x0 + (to.x - s.x0) * q; const y = s.y0 + (to.y - s.y0) * q + Math.sin(s.t * Math.PI) * s.bend;
       if (s.own && Math.random() < 0.6) this.dust.push({ x, y, vx: 0, vy: 0, r: 4, life: 0.35, max: 0.5 });
-      f.save(); f.globalAlpha = s.own || s.to === INBOX ? 1 : 0.6; f.translate(x, y); f.rotate(s.r + s.t * 9); f.drawImage(s.img, -s.size / 2, -s.size / 2, s.size, s.size); f.restore();
+      f.save(); f.globalAlpha = s.own || s.to.id === undefined ? 1 : 0.6; f.translate(x, y); f.rotate(s.r + s.t * 9); f.drawImage(s.img, -s.size / 2, -s.size / 2, s.size, s.size); f.restore();
     }
     for (const d of this.dust) { f.globalAlpha = Math.min(0.6, (d.life / d.max) * 0.7); const s = d.r * 3.4; f.drawImage(this.soft, d.x - s / 2, d.y - s / 2, s, s); }
     f.globalAlpha = 1;

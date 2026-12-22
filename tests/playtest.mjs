@@ -5,27 +5,28 @@ import { RULES, ROUNDS, LEVELS, PERKS, MARKERS, NUMBERS, PER_COL, CENTER } from 
 import { Match } from '../game/js/logic.js';
 import { Card, BASE_LINES, OPEN, MARK, SLAB, FREE } from '../game/js/card.js';
 import { makeRng } from '../game/js/rng.js';
-import { Bot } from '../game/js/bot.js';
+import { Bot, playOut } from '../game/js/bot.js';
 import { VOICE } from '../game/js/voice_index.js';
 import { ICONS } from '../game/js/icons.js';
 
-const STEP = 1 / 30;
 const failures = [];
 function check(ok, what) { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); }
 
-// A match past the first break with only seat 0 acting, so a check controls everything.
+// A match past the first break where only the test acts: every seat is a person, cards and cages are clean.
 function quiet(perks = [], seed = 5) {
-  const m = new Match({ seed });
-  for (const p of m.players) { p.offer = null; p.perks = {}; p.mind = null; p.human = true; }
-  const p = m.players[0];
-  for (const k of perks) { p.offer = [k]; m.pick(0, 0); }
-  m.startRound(); m.hold = 0; m.ceilAt = 1e9; m.nextCall = 1e9;
+  const m = new Match({ seed, humans: Array.from({ length: RULES.seats }, (_, i) => i) });
+  for (const p of m.players) { p.offer = null; p.perks = {}; p.respins = 0; }
+  m.startRound();
   for (const q of m.players) q.card.st = q.card.st.map((v) => (v === MARK ? OPEN : v));
-  return { m, p, q: m.players[1] };
+  const p = m.players[0]; const q = m.rivals(p)[0];
+  for (const k of perks) m.gain(p, k);
+  p.aimAt = q.id; m.events = [];
+  return { m, p, q };
 }
-const ball = (m, n, kind = 'num') => { const b = { id: ++m.calls, n, kind, at: m.time }; m.belt.unshift(b); return b; };
-const run = (m, s) => { for (let t = 0; t < s; t += STEP) m.step(STEP); };
+const give = (m, p, n, kind = 'num') => { const b = m.makeBall(kind, n); p.rack.push(b); return b.id; };
 const fill = (p, cells) => { for (const i of cells) if (p.card.st[i] !== FREE) p.card.st[i] = MARK; };
+const other = (p, cell) => { const c = cell % 5; for (let n = c * PER_COL + 1; ; n++) if (!p.card.num.includes(n)) return n; };
+const wall = (p, open) => { p.card.st = p.card.st.map((v, i) => (v === FREE ? v : open.includes(i) ? OPEN : SLAB)); };
 
 function checkCards() {
   let good = true;
@@ -37,66 +38,77 @@ function checkCards() {
   check(good, 'cards have 24 different numbers, each under its own letter');
   check(BASE_LINES.length === 12, 'a card has 12 lines');
   const c = new Card(makeRng(3)); let n = 0;
-  while (c.alive() > 0 && n < 25) { c.pour(1); n += 1; }
+  while (c.alive() > 0 && n < 25) { c.drop(c.aimSlabs(1)); n += 1; }
   check(c.st[CENTER] === FREE && n >= 5 && n <= 20, `slabs never land on the free space and can block every line (${n} slabs)`);
 }
 
 function checkRules() {
   {
-    const { m, p } = quiet(); const n = p.card.num[3];
-    check(m.mark(0, 3) === 'wrong' && p.jam > 0 && m.mark(0, 3) === 'no', 'marking a number that was not called jams the marker');
-    run(m, 1); ball(m, n);
-    check(m.mark(0, 3) === 'ok' && p.card.st[3] === MARK && p.streak === 1, 'marking a called number works and starts a streak');
-    check(p.charge === 2, 'a mark on the newest ball charges the hammer twice as fast');
+    const { m, p } = quiet();
+    check(p.rack.length === RULES.rack && p.plays === RULES.plays, 'a turn starts with a full rack');
+    const id = give(m, p, other(p, 2)); // an N ball
+    check(!m.play(0, id, 3) && p.plays === RULES.plays, 'a ball only goes in the column of its letter');
+    check(m.play(0, id, 2) === 'mark' && p.card.st[2] === MARK && p.plays === RULES.plays - 1 && !p.rack.some((b) => b.id === id), 'a ball marks any open cell of its column');
+    check(m.play(0, give(m, p, p.card.num[7]), 7) === 'exact' && p.card.hard[7], 'a ball on its own number is dead on');
+    m.play(0, give(m, p, 0, 'gold'), 20); const late = give(m, p, 0, 'gold');
+    check(p.card.st[20] === MARK, 'a gold ball goes anywhere');
+    check(!m.play(0, late, 21), 'only 3 balls a turn');
+    while (m.undo(0));
+    check(p.card.cellsOf(MARK).length === 0 && p.plays === RULES.plays, 'undo takes every ball of the turn back');
   }
   {
-    const { m, p } = quiet(); p.streak = 9; m.dropOff(p, ball(m, p.card.num[0]));
-    check(p.streak === 9 - RULES.missCost, 'a ball that drops off unmarked costs streak');
+    const { m, p } = quiet(); p.card.st[2] = SLAB; const old = p.card.num[2];
+    check(m.play(0, give(m, p, other(p, 2)), 2) === 'smash' && p.card.st[2] === OPEN && p.card.num[2] !== old, 'a ball breaks a slab in its column');
+    for (const i of [6, 7, 8, 24]) p.card.st[i] = SLAB;
+    check(m.play(0, give(m, p, 0, 'bomb'), 12) === 'blast' && p.card.slabs() === 1, 'a bomb breaks every slab in a 3x3 block');
   }
   {
-    const { m, p, q } = quiet(); fill(p, BASE_LINES[0]);
-    check(p.card.complete().length === 1, 'five in a row is a line');
-    const old = p.card.num.slice(0, 5).join(); p.aim = 'one'; p.aimAt = 1;
-    const r = m.slam(0);
-    check(r.n === 1 && r.sent === RULES.power[1] && p.card.num.slice(0, 5).join() !== old && p.card.st[0] === OPEN, 'a slam cashes the line and deals new numbers');
-    run(m, RULES.fuse + 0.2);
-    check(q.card.slabs() === RULES.power[1], 'the slabs land on the target after the fuse');
-    check(m.slam(0) === null, 'no line, no slam');
+    const { m, p } = quiet(); p.respins = 1; const was = p.rack.map((b) => b.id).join(); const all = p.rack.length + p.cage.length;
+    check(m.respin(0) && p.rack.map((b) => b.id).join() !== was && p.rack.length + p.cage.length === all && !m.respin(0), 'a re-spin swaps the rack and loses no ball');
   }
   {
-    const { m, p } = quiet(); fill(p, [...BASE_LINES[0], ...BASE_LINES[1]]); const two = m.power(p, 2);
-    check(two > 2 * RULES.power[1] && m.power(p, 3) > two, `holding pays: a double pours ${two}, two singles ${2 * RULES.power[1]}`);
+    const { m, p, q } = quiet(); fill(p, BASE_LINES[0]); p.card.hard[1] = true;
+    check(p.card.complete().length === 1 && m.power(p).total === RULES.power[1] + 1, 'five in a row is a line, and dead-on marks add a slab each');
+    const old = p.card.num.slice(0, 5).join(); const r = m.slam(0);
+    check(r.n === 1 && p.card.num.slice(0, 5).join() !== old && p.card.st[0] === OPEN && !p.card.hard[1], 'a bingo cashes the line and deals new numbers');
+    check(q.card.slabs() === 0 && m.falling(q).length === r.sent, 'the slabs hang over the target first');
+    const cells = m.falling(q); m.settle(q);
+    check(cells.every((i) => q.card.st[i] === SLAB) && !m.falling(q).length, 'they land on exactly those cells at the end of its turn');
+    check(m.slam(0) === null, 'no line, no bingo');
   }
   {
-    const { m, p, q } = quiet(); m.send(q, p, 2); fill(p, BASE_LINES[0]); const r = m.slam(0);
-    check(r.blocked === 2 && r.sent === RULES.power[1] - 2 && !p.inbox.length, 'a bingo cancels slabs in the inbox before it pours');
+    const { m, p, q } = quiet(); q.card.hard[0] = true; q.card.st[0] = MARK; q.inbox.push({ from: 0, cells: [0], wait: 0 }); m.settle(q);
+    check(q.card.st[0] === MARK && !q.card.hard[0], 'a dead-on mark shrugs off one slab');
+  }
+  check(RULES.power.every((v, i) => i < 2 || v > RULES.power[i - 1] * (i / (i - 1))), `holding pays: a double pours ${RULES.power[2]}, two singles ${2 * RULES.power[1]}`);
+  {
+    const { m, p, q } = quiet(); m.send(q, p, 4); fill(p, BASE_LINES[0]); const r = m.slam(0, true);
+    check(r.blocked === 4 && !m.falling(p).length && r.sent === RULES.power[1] - 4 / RULES.shield, 'cover breaks the slabs over your own card first, 2 for each point');
+    const b = quiet(); b.m.send(b.q, b.p, 4); fill(b.p, BASE_LINES[0]); b.m.slam(0);
+    check(b.m.falling(b.p).length === 4, 'a plain bingo leaves them hanging');
   }
   {
-    const { m, p } = quiet(); p.card.st[5] = SLAB; p.card.st[24] = SLAB; fill(p, BASE_LINES[0]); m.slam(0);
-    check(p.card.st[5] === OPEN, 'a bingo smashes the slabs that touch it');
-    p.card.st[7] = SLAB; p.hammers = 1;
-    check(m.hammer(0, 7) && p.card.st[7] === MARK && p.hammers === 0 && !m.hammer(0, 7), 'a hammer turns a slab into a mark');
+    const { m, p, q } = quiet(); const cap = m.cap(); m.send(q, p, cap + 5);
+    check(m.falling(p).length === cap && m.stacked(p) === 5, `at most ${cap} slabs hang over a card at once`);
+    m.settle(p); check(p.card.slabs() === cap && m.falling(p).length === 5 && !m.stacked(p), 'the rest comes down a turn later');
+    m.entomb(q); check(!m.falling(p).length, 'the slabs of a buried rival never land');
   }
   {
-    const { m, p, q } = quiet(); q.card.st = q.card.st.map((v, i) => (i === CENTER ? FREE : SLAB)); q.card.st[0] = OPEN; q.card.st[1] = OPEN; q.card.st[2] = OPEN; q.card.st[3] = OPEN; q.card.st[4] = OPEN;
-    m.send(p, q, 3); run(m, RULES.fuse + 0.2);
-    check(!q.alive && q.place === 100 && p.kos === 1 && p.hammers === 1 && m.aliveCount === 99, 'a card with no lines left is entombed, and the KO pays a hammer');
+    const { m, p, q } = quiet(); p.card.st[5] = SLAB; p.card.st[24] = SLAB; fill(p, BASE_LINES[0]); m.slam(0);
+    check(p.card.st[5] === OPEN && p.card.st[24] === SLAB, 'a bingo smashes the slabs that touch it');
+    q.inbox = []; wall(q, [0, 1, 2, 3, 4]); m.send(p, q, 4); m.settle(q);
+    check(!q.alive && q.place === 100 && p.kos === 1 && m.aliveCount === 99 && p.cage[p.cage.length - 1].kind === 'gold', 'a card with no lines left is entombed, and the KO pays a gold ball');
+    fill(p, BASE_LINES[1]); p.card.hard.fill(false); check(m.power(p).total === RULES.power[1] + 1, 'every KO adds a slab to your bingos');
   }
   {
-    const { m, p } = quiet(); const b = ball(m, 0, 'bomb');
-    check(m.defuse(0, b.id) && !m.defuse(0, b.id), 'a bomb can be clicked once');
-    const { m: m2, p: p2 } = quiet(); m2.dropOff(p2, ball(m2, 0, 'bomb')); check(p2.card.slabs() === 1, 'a bomb that drops off puts a slab on your card');
-    const { m: m3, p: p3 } = quiet(); ball(m3, 0, 'gold'); check(m3.mark(0, 9) === 'ok' && m3.mark(0, 10) === 'wrong' && p3.marks === 1, 'a gold ball marks one cell, any cell');
-    check(p.alive, 'defusing hurts nobody');
+    const m = new Match({ seed: 10 }); m.pick(0, 0); const p = m.players[0]; const seen = new Set(); let full = true;
+    while (!m.over && p.alive) { if (m.phase === 'break') m.pick(0, 0); else if (m.phase === 'rivals') m.next(); else { if (m.rivals(p).length !== Math.min(RULES.table, m.aliveCount) - 1) full = false; for (const q of m.rivals(p)) seen.add(q.id); m.end(0); } }
+    check(full && seen.size > 6, 'an empty chair at your table is filled before your next turn');
   }
   {
-    const { m, p, q } = quiet(); m.send(q, p, 9); run(m, RULES.fuse + 0.1); const first = p.card.slabs(); run(m, 1); const same = p.card.slabs(); run(m, RULES.rest);
-    check(first === RULES.load && same === first && p.card.slabs() === 2 * RULES.load, 'big loads land in parts, so there is time to answer');
-  }
-  {
-    const m = new Match({ seed: 4 }); const seen = new Set(); let fresh = true; for (const p of m.players) p.offer = null; m.startRound(); m.ceilAt = 1e9;
-    for (let i = 0; i < NUMBERS * 3; i++) { const n = m.drawNumber(); if (i < NUMBERS) seen.add(n); if (m.recent.slice(1).includes(n)) fresh = false; }
-    check(seen.size === NUMBERS && fresh, 'every number is called once per bag, and never while it is still on the belt');
+    const { m, p } = quiet(); const got = []; p.rack = []; p.cage = [];
+    for (let i = 0; i < 7; i++) { m.fillRack(p); got.push(...p.rack.splice(0)); }
+    check(new Set(got.filter((b) => b.kind === 'num').slice(0, 33).map((b) => b.n)).size === 33, 'no number comes twice before the cage is empty');
   }
 }
 
@@ -105,68 +117,67 @@ function checkPerks() {
   t.corners = () => { const { m, p } = quiet(['corners']); fill(p, [0, 4, 20, 24]); return m.slam(0)?.n === 1; };
   t.stamp = () => { const { m, p } = quiet(['stamp']); fill(p, [3, 4, 8, 9]); return m.slam(0)?.n === 1; };
   t.loophole = () => quiet(['loophole']).p.card.cellsOf(FREE).length === 2;
-  t.knuckles = () => { const { m, p } = quiet(['knuckles']); return m.power(p, 1) === RULES.power[1] + 2; };
+  t.knuckles = () => { const { m, p } = quiet(['knuckles']); fill(p, BASE_LINES[0]); return m.power(p).total === RULES.power[1] + 2; };
   t.marker = () => { const { m, p } = quiet(['marker']); fill(p, BASE_LINES[0]); m.slam(0); return p.card.cellsOf(MARK).length === 2; };
-  t.jackhammer = () => { const { m, p } = quiet(['jackhammer']); p.card.st[0] = SLAB; p.card.st[1] = SLAB; p.hammers = 1; m.hammer(0, 0); return p.card.st[1] === OPEN && p.card.st[0] === MARK; };
-  t.scaffold = () => { const { m, p, q } = quiet(['scaffold']); m.send(q, p, 1); return p.inbox[0].t === RULES.fuse + 4; };
-  t.rebar = () => { const { m, p, q } = quiet(['rebar']); m.send(q, p, 1); run(m, RULES.fuse + 0.2); return q.inbox.reduce((s, e) => s + e.n, 0) === 2; };
-  t.robber = () => { const { m, p, q } = quiet(['robber']); p.card.pour(6); q.hitBy = 0; q.hitAt = m.time; m.entomb(q); return p.card.slabs() === 1; };
-  t.sevens = () => { const { m, p } = quiet(['sevens']); p.card.num[0] === 7 && p.card.deal(0); const i = p.card.st.findIndex((s, k) => s === OPEN && p.card.num[k] !== 7); ball(m, 7); return m.mark(0, i) === 'ok'; };
-  t.inside = () => { let n = 0; for (let s = 1; s <= 60; s++) { const { m, p } = quiet(['inside'], s); m.dropOff(p, ball(m, p.card.num[0])); if (p.card.st[0] === MARK) n += 1; } return n > 15 && n < 45; };
-  t.dip = () => { const { m, p } = quiet(['dip']); for (const i of [0, 1, 2, 3, 4]) { if (p.card.st[i] !== OPEN) continue; ball(m, p.card.num[i]); m.mark(0, i); } return p.marks >= 5 && p.card.cellsOf(MARK).length === p.marks; };
-  t.belt = () => { const { m, p, q } = quiet(['belt']); return m.beltFor(p) === m.beltFor(q) + 2; };
-  t.salts = () => { const { m, p } = quiet(['salts']); ball(m, p.card.num[0]); m.mark(0, 0); return p.streak === 2; };
-  t.allin = () => { const { m, p } = quiet(['allin']); return m.power(p, 3) === Math.ceil(RULES.power[3] * 1.5) && m.power(p, 2) === RULES.power[2]; };
-  t.rites = () => { const { m, p, q } = quiet(['rites']); p.card.st = p.card.st.map((v) => (v === FREE ? v : SLAB)); p.card.st[0] = OPEN; m.land(p, 1, q.id, 'rival'); const saved = p.alive && p.card.slabs() === 0; p.card.st = p.card.st.map((v) => (v === FREE ? v : SLAB)); p.card.st[0] = OPEN; m.land(p, 1, q.id, 'rival'); return saved && !p.alive; };
-  t.bombsquad = () => { const { m, p } = quiet(['bombsquad']); m.defuse(0, ball(m, 0, 'bomb').id); return p.poured === 3; };
-  t.shrapnel = () => { const { m, p } = quiet(['shrapnel']); fill(p, BASE_LINES[0]); m.slam(0); return p.poured === RULES.power[1] + 3; };
-  t.hardhat = () => { const { m, p, q } = quiet(['hardhat']); m.land(p, 3, q.id, 'rival'); return p.card.slabs() === 2; };
-  t.tooth = () => { const { m } = quiet(['tooth']); ball(m, 0, 'gold'); return [0, 1, 2].every((i) => m.mark(0, i) === 'ok') && m.mark(0, 3) === 'wrong'; };
+  t.jackhammer = () => { const { m, p } = quiet(['jackhammer']); p.card.st[0] = SLAB; p.card.st[1] = SLAB; m.play(0, give(m, p, 1), 0); return p.card.slabs() === 0; };
+  t.scaffold = () => { const { m, p, q } = quiet(['scaffold']); m.send(q, p, 1); m.settle(p); const kept = p.card.slabs() === 0; m.settle(p); return kept && p.card.slabs() === 1; };
+  t.rebar = () => { const { m, p, q } = quiet(['rebar']); m.send(q, p, 1); m.settle(p); return m.falling(q).length === 2; };
+  t.robber = () => { const { m, p, q } = quiet(['robber']); p.card.drop(p.card.aimSlabs(6)); m.entomb(q, 0); return p.card.slabs() === 1; };
+  t.sevens = () => { const { m, p } = quiet(['sevens']); return m.play(0, give(m, p, 17), 4) === 'mark'; };
+  t.inside = () => { const { m, p } = quiet(['inside']); const was = p.respins; for (let i = 0; i < 3; i++) m.newTurn(); return p.respins === was + 1; };
+  t.dip = () => { const { m, p } = quiet(['dip']); p.plays = 9; for (const i of [0, 1, 2, 3]) m.play(0, give(m, p, 0, 'gold'), p.card.cellsOf(OPEN)[i]); return p.card.cellsOf(MARK).length === 5; };
+  t.belt = () => { const { m, p } = quiet(['belt']); m.newTurn(); return p.rack.length === RULES.rack + 1; };
+  t.salts = () => { const { m, p } = quiet(['salts']); const seen = []; for (let i = 0; i < 3; i++) { m.newTurn(); seen.push(p.plays); } return seen.filter((x) => x === RULES.plays + 1).length === 1; };
+  t.allin = () => { const { m, p } = quiet(['allin']); fill(p, [...BASE_LINES[0], ...BASE_LINES[1]]); const two = m.power(p).base; fill(p, BASE_LINES[2]); return two === RULES.power[2] && m.power(p).base === Math.ceil(RULES.power[3] * 1.5); };
+  t.rites = () => { const { m, p, q } = quiet(['rites']); wall(p, [0]); m.send(q, p, 1); m.settle(p); const saved = p.alive && p.card.slabs() === 0; wall(p, [0]); m.send(q, p, 1); m.settle(p); return saved && !p.alive; };
+  t.bombsquad = () => quiet(['bombsquad']).p.cage.filter((b) => b.kind === 'bomb').length >= 3;
+  t.shrapnel = () => { const { m, p, q } = quiet(['shrapnel']); fill(p, BASE_LINES[0]); m.slam(0); return m.rivals(p).every((x) => m.falling(x).length === (x === q ? RULES.power[1] : 1)); };
+  t.hardhat = () => { const { m, p, q } = quiet(['hardhat']); m.send(q, p, 3); m.settle(p); return p.card.slabs() === 2; };
+  t.tooth = () => quiet(['tooth']).p.cage.filter((b) => b.kind === 'gold').length >= 3;
   for (const k of Object.keys(PERKS)) check(t[k] && t[k]() === true, `contraband: ${PERKS[k].name} does what it says`);
 }
 
 function checkContent() {
-  const need = [...Array.from({ length: NUMBERS }, (_, i) => `n${i + 1}`), 'gold', 'bomb', 'pick', 'r0', 'r1', 'r2', 'r3', 'duel', 'b1', 'b2', 'b3', 'b4', 'b5', 'ceiling', 'danger', 'ko1', 'ko2', 'ko3', 'ko4', 'dead', 'win', 'rites', 'nobody', 'wake', 'door', 'out', 'walls'];
+  const need = [...Array.from({ length: NUMBERS }, (_, i) => `n${i + 1}`), 'gold', 'bomb', 'pick', 'r0', 'r1', 'r2', 'r3', 'duel', 'b1', 'b2', 'b3', 'b4', 'b5', 'ceiling', 'danger', 'ko1', 'ko2', 'ko3', 'ko4', 'dead', 'win', 'rites', 'nobody', 'wake', 'door', 'out', 'walls', 'exact', 'cover'];
   check(need.every((k) => VOICE[k]), 'the announcer has a clip for every ball and moment');
   check(Object.values(PERKS).every((p) => ICONS[p.icon]), 'every contraband has an icon');
   check(MARKERS.every((m) => ICONS[m.shape] || ['blot', 'x', 'scribble', 'ring'].includes(m.shape)), 'every marker has a shape');
 }
 
-function play(seed, level, bot) {
-  const m = new Match({ seed, level }); const rounds = [];
-  while (!m.over && m.time < 1500) { m.step(STEP); for (const e of m.events) if (e.type === 'round') rounds.push(m.aliveCount); bot.act(m, bot.decide(m, STEP)); }
-  return { m, rounds };
-}
+const play = (seed, level, bot, all = false) => playOut(new Match({ seed, level }), bot, all);
 const log = (m) => m.players.map((p) => `${p.place}:${p.kos}:${p.bingos}`).join();
 
 checkCards(); checkRules(); checkPerks(); checkContent();
 
-const a = play(12345, 0, new Bot()); const b = play(12345, 0, new Bot()); const c = play(12346, 0, new Bot());
-check(a.m.over && a.m.players.filter((p) => p.place === 1).length === 1, 'a match ends with one last card');
-check(new Set(a.m.players.map((p) => p.place)).size === RULES.seats, 'every seat gets its own place');
-check(a.rounds.length === ROUNDS.length, `a match has ${ROUNDS.length} rounds (${a.rounds.join(' > ')})`);
-check(log(a.m) === log(b.m) && log(a.m) !== log(c.m), 'the same seed and commands replay the same match (needed for multiplayer)');
+const a = play(12345, 0, new Bot(), true); const b = play(12345, 0, new Bot(), true); const c = play(12346, 0, new Bot(), true);
+// with seat 0 out the others play on when their turns are run
+for (const m of [a, b, c]) while (!m.over) { if (m.phase === 'rivals') m.next(); else if (m.phase === 'break') m.startRound(); else { m.phase = 'rivals'; m.queue = m.living().map((x) => x.id); } }
+check(a.over && a.players.filter((p) => p.place === 1).length === 1, 'a match ends with one last card');
+check(new Set(a.players.map((p) => p.place)).size === RULES.seats, 'every seat gets its own place');
+check(a.round === ROUNDS.length - 1, `a match has ${ROUNDS.length} rounds`);
+check(log(a) === log(b) && log(a) !== log(c), 'the same seed and commands replay the same match (needed for multiplayer)');
 
-const N = 24;
-function season(level, make) {
-  const r = Array.from({ length: N }, (_, i) => play((i + 1) * 7919 + level, level, make(i + 1)).m);
-  const places = r.map((m) => m.players[0].place).sort((x, y) => x - y); const times = r.map((m) => m.time).sort((x, y) => x - y);
-  const s = { wins: places.filter((x) => x === 1).length, top10: places.filter((x) => x <= 10).length, mid: places[N >> 1], time: times[N >> 1], long: times[N - 1] };
+const N = 50;
+function season(name, level, options = {}) {
+  const r = Array.from({ length: N }, (_, i) => { const m = play((i + 1) * 7919 + level, level, new Bot({ seed: i + 1, ...options })); if (m.players[0].alive) m.players[0].place = 1; return m; });
+  const places = r.map((m) => m.players[0].place).sort((x, y) => x - y); const turns = r.filter((m) => m.players[0].place <= 10).map((m) => m.turn).sort((x, y) => x - y);
+  const s = { wins: places.filter((x) => x === 1).length, top10: places.filter((x) => x <= 10).length, mid: places[N >> 1], turns: turns[turns.length >> 1] || 0, long: Math.max(0, ...turns) };
+  console.log(`balance: ${name}: ${s.wins}/${N} wins, ${s.top10} top 10, median place ${s.mid}${s.turns ? `, ${s.turns} turns to the end (longest ${s.long})` : ''}`);
   return s;
 }
-const show = (name, s) => console.log(`balance: ${name}: ${s.wins}/${N} wins, ${s.top10} top 10, median place ${s.mid}, median match ${s.time.toFixed(0)} s (longest ${s.long.toFixed(0)})`);
-const sharp = (seed) => new Bot({ seed, react: 0.7, see: 0.97 });
-const easy = season(0, (seed) => new Bot({ seed })); show('careful player, cells', easy);
-const fast = season(0, sharp); show('sharp player, cells', fast);
-const slow = season(0, (seed) => new Bot({ seed, react: 2.2, see: 0.65, hold: 1 })); show('sleepy player, cells', slow);
-const deep = season(4, sharp); show('sharp player, car park', deep);
-const idle = season(0, () => new Bot({ playing: false })); show('nobody at the table', idle);
-check(easy.wins >= 3 && easy.wins <= N * 0.6, 'a careful player wins sometimes, not always');
-check(easy.top10 >= N * 0.4, 'a careful player often reaches the final 10 on the first level');
-check(fast.wins > slow.wins && fast.mid < slow.mid, 'playing better places better');
-check(deep.wins < fast.wins && deep.mid > fast.mid, 'the car park is harder than the cells');
+const plan = season('plans ahead, cells', 0);
+const half = season('every other ball at random, cells', 0, { sloppy: 0.5 });
+const dice = season('all balls at random, cells', 0, { sloppy: 1 });
+const bare = season('never covers, cells', 0, { cover: false });
+const top = season('plans ahead, car park', 4);
+const idle = season('nobody at the table', 0, { playing: false });
+check(plan.wins >= N * 0.12 && plan.wins <= N * 0.6, 'a player who plans wins sometimes, not always');
+check(plan.top10 >= N * 0.45, 'a player who plans often reaches the final 10 on the first level');
+check(plan.wins > half.wins && half.mid < dice.mid && dice.wins === 0, 'thinking beats clicking: random play never wins');
+check(bare.mid > plan.mid * 2, 'blocking matters');
+check(top.wins < plan.wins && top.wins > 0 && top.mid > plan.mid, 'the car park is harder than the cells, and can be won');
 check(idle.wins === 0 && idle.mid > 60, 'doing nothing gets you buried');
-check([easy, fast, deep].every((s) => s.time > 170 && s.time < 400 && s.long < 560), 'a match takes about 3 to 6 minutes');
+check(plan.turns >= 25 && plan.turns <= 50 && plan.long < 80, 'a full match takes 25 to 50 turns');
 
 if (failures.length) { console.log(`PLAYTEST FAIL (${failures.length})`); process.exit(1); }
 console.log('PLAYTEST PASS');
