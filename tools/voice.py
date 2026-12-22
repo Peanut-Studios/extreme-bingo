@@ -22,17 +22,13 @@ SPOKEN = {"B": "Bee", "I": "Eye", "N": "En", "G": "Gee", "O": "Oh"}
 
 calls = {f"n{i + 1}": f"{SPOKEN['BINGO'[i // 7]]}, {WORDS[i]}." for i in range(35)}
 lines = {
-    "gold": "Gold ball.", "bomb": "Bomb!",
-    "pick": "Pick your contraband.",
-    "r0": "Intake. Eyes down.", "r1": "Lockdown. Fifty left.", "r2": "Crush. Twenty five left.", "r3": "The pit. Ten left.",
-    "duel": "Two cards left. Finish it.",
-    "b1": "Bingo!", "b2": "Double!", "b3": "Triple!", "b4": "Quadruple!", "b5": "Massacre!",
-    "ceiling": "Ceiling!", "danger": "You are running out of lines.",
-    "ko1": "Buried.", "ko2": "Into the wall.", "ko3": "Entombed.", "ko4": "Next.",
-    "dead": "You are entombed.", "win": "Last card standing. You live.", "rites": "Not yet.",
-    "nobody": "Nobody leaves. Sit down.", "wake": "Good morning. Sit down.", "door": "The door is open. One level up.", "out": "You may leave.",
-    "walls": "The walls are moving.",
-    "exact": "Dead on.", "cover": "Blocked.", "loaded": "Somebody is loaded.", "next": "Next. Sit down.",
+    "f0": "The cells. Last one standing goes up.", "f1": "The morgue.", "f2": "The boiler room.",
+    "f3": "The laundry. Mind the soap.", "f4": "The car park. Nearly outside.",
+    "pick": "Take something. Go up.", "up": "Last one standing. Go up.", "duel": "Two left. Finish it.",
+    "bingo": "Bingo!", "double": "Two at once.", "triple": "Clean sweep.",
+    "ko1": "Down they go.", "ko2": "Mind the gap.", "ko3": "Watch your step.", "ko4": "Next.",
+    "dead": "Down you go.", "rope": "Not yet.",
+    "nobody": "Nobody leaves. Stand up.", "wake": "Good morning. Stand up.", "out": "You may leave.",
 }
 
 

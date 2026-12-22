@@ -7,4 +7,4 @@
 | `BigShoulders.ttf`, `BigShouldersStencil.ttf` in `game/assets/fonts` | The Big Shoulders Project Authors, via Google Fonts, https://github.com/xotypeco/big_shoulders | SIL Open Font License 1.1 (`OFL-BigShoulders.txt`) |
 | `MartianMono.ttf` in `game/assets/fonts` | The Martian Mono Project Authors, via Google Fonts, https://github.com/evilmartians/mono | SIL Open Font License 1.1 (`OFL-MartianMono.txt`) |
 
-Mugshots, concrete, effects, sounds, the beat and the interface are made in code in this repo. The game credits game-icons.net on its settings screen (CC BY requires attribution).
+People, concrete, effects, sounds, the beat and the interface are made in code in this repo. The game credits game-icons.net on its settings screen (CC BY requires attribution).

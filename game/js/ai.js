@@ -1,95 +1,80 @@
-// The rivals. An AI seat uses the same commands as a person. It tries every ball on every cell, keeps the one that
-// leaves the best card, then decides to cash, block or hold. skill 0..1: how often it just plays anywhere.
-import { OPEN, MARK, SLAB, FREE, BLAST } from './card.js';
-import { RULES } from './data.js';
+// The rivals. Each one picks a plan at the start of the turn and shows it; the plan is carried out blindly after you move.
+import { KINDS } from './data.js';
+import { STAY, MID, row, col } from './floor.js';
 
-export function makeMind(skill, rng) {
-  return {
-    skill,
-    greed: rng.next() < 0.25 + skill * 0.45 ? (rng.next() < 0.25 ? 3 : 2) : 1, // lines it wants before it cashes
-    patience: rng.int(1, 3), // turns it holds a finished line
-    held: 0,
-    aims: rng.pick(['random', 'random', 'weakest', 'weakest', 'payback', 'leader']),
-  };
+// How good the board is for p once the tiles have dropped. Higher is better.
+function worth(f, p, me) {
+  if (!me.alive) return -100;
+  let v = 0;
+  const late = new Set(f.next);
+  const exits = f.exits(me.at).filter((i) => !late.has(i)).length;
+  if (late.has(me.at)) v -= exits ? 3 : 40;
+  v += Math.min(3, exits) * 1.6 - (Math.abs(row(me.at) - 2) + Math.abs(col(me.at) - 2)) * 0.5;
+  if (me.at === MID) v += 2;
+  for (const q of f.people) {
+    if (q.id === p.id) continue;
+    const was = p.floor.people[q.id].alive;
+    if (was && !q.alive) v += q.id === 0 ? 12 : 8;
+    else if (q.alive && late.has(q.at)) v += q.id === 0 ? 1.5 : 0.7;
+    if (q.id === 0 && q.alive) v -= (Math.abs(row(me.at) - row(q.at)) + Math.abs(col(me.at) - col(q.at))) * 0.45; // they come for you
+  }
+  v += (me.bingos - p.bingos) * 5;
+  return v;
 }
 
-const NEED = [0, 9, 3.4, 1.3, 0.5, 0.2]; // worth of a line by how many marks it still needs
+const options = (p) => {
+  const one = [[STAY], [0], [1], [2], [3]];
+  if (KINDS[p.kind].steps < 2) return one;
+  const two = []; for (const a of [0, 1, 2, 3]) for (const b of [0, 1, 2, 3]) two.push([a, b]);
+  return [...one, ...two];
+};
 
-// How good a card is for its owner. falling = cells where slabs are about to land.
-export function worth(card, falling) {
-  let v = 0; let done = 0; let live = 0; let safe = 0;
-  for (const l of card.lines) {
-    let need = 0; let dead = false; let risk = false;
-    for (const i of l) {
-      const st = card.st[i];
-      if (st === SLAB) { dead = true; break; }
-      if (st === OPEN) need += 1;
-      if (falling.includes(i) && !card.hard[i] && st !== FREE) risk = true;
+// The board as it would look when it is p's turn, if you stay where you are and the rivals before p do what they planned.
+function before(f, id) {
+  const g = f.copy();
+  for (const q of g.people.slice(1, id)) for (const s of q.plan) if (q.alive && !q.stun && s !== STAY) g.step(q, s);
+  return g;
+}
+
+function choices(f, p) {
+  const base = before(f, p.id); const list = [];
+  if (!base.people[p.id].alive) return [{ plan: [STAY], v: 0 }];
+  for (const plan of options(p)) {
+    const g = base.copy(); const me = g.people[p.id]; let ok = true; const real = [];
+    for (const s of plan) {
+      if (s === STAY || !me.alive) continue;
+      const m = g.way(me.at, s); if (m === null) { ok = false; break; } // nobody plans to walk into a hole or a wall
+      real.push(m); g.step(me, m);
     }
-    if (dead) continue;
-    live += 1; if (!risk) safe += 1;
-    if (!need) done += 1; else v += NEED[need] * (risk ? 0.3 : 1);
+    if (!ok) continue;
+    if (me.alive) g.collapse();
+    list.push({ plan: real.length ? real : [STAY], v: worth(g, { ...p, floor: base }, me) });
   }
-  for (let i = 0; i < 25; i++) if (card.st[i] === MARK) v += card.hard[i] ? 1.4 : 0.1;
-  return v + RULES.power[Math.min(done, RULES.power.length - 1)] * 3.2 + 9 * Math.sqrt(live) + 9 * Math.sqrt(safe);
+  return list;
 }
 
-// Every legal play with the worth of the card after it, best first.
-export function plays(match, p, careful = true) {
-  const { card } = p; const falling = careful ? match.landing(p) : []; const out = [];
-  for (const b of p.rack) for (let cell = 0; cell < 25; cell++) {
-    const what = match.effect(p, b, cell); if (!what) continue;
-    const was = [];
-    const set = (i, st, hard) => { was.push([i, card.st[i], card.hard[i]]); card.st[i] = st; card.hard[i] = hard; };
-    if (what === 'blast') { for (const i of BLAST[cell]) if (card.st[i] === SLAB) set(i, OPEN, false); } else if (what === 'smash') set(cell, OPEN, false); else set(cell, MARK, what === 'exact');
-    // a gold ball is worth keeping for a cell that matters
-    out.push({ ball: b.id, cell, what, v: worth(card, falling) - (b.kind === 'gold' ? 5 : 0) });
-    for (const [i, st, hard] of was.reverse()) { card.st[i] = st; card.hard[i] = hard; }
+export function makePlans(f) {
+  const skill = f.level.skill;
+  for (const p of f.people) p.plan = [];
+  for (const p of f.people.slice(1)) {
+    if (!p.alive) continue;
+    const list = choices(f, p);
+    for (const c of list) c.v += (f.rng.next() - 0.5) * (1 - skill) * 9;
+    p.ranked = list.sort((a, b) => b.v - a.v).map((c) => c.plan); p.plan = p.ranked[0] || [STAY];
   }
-  return out.sort((a, b) => b.v - a.v);
-}
-
-// '' = hold, 'hit' = cash at the target, 'cover' = cash and block.
-export function cashIn(match, p, greed, tired) {
-  const lines = p.card.complete(); if (!lines.length) return '';
-  const falling = match.landing(p); const now = p.card.alive(); const after = p.card.alive(falling);
-  if (falling.length && (after <= 3 || (after <= 6 && now - after >= 3))) return 'cover';
-  const broken = lines.some((l) => l.some((i) => falling.includes(i) && !p.card.hard[i] && p.card.st[i] !== FREE));
-  return lines.length >= greed || broken || tired || after <= 3 ? 'hit' : '';
-}
-
-export function takeTurn(match, p) {
-  const m = p.mind; const { rng } = match;
-  while (p.plays > 0 && p.rack.length) {
-    const list = plays(match, p, m.skill > 0.4);
-    if (!list.length) { if (!match.respin(p.id)) break; continue; }
-    const at = rng.next() < 0.08 + (1 - m.skill) * 0.5 ? rng.int(0, list.length - 1) : 0;
-    match.play(p.id, list[at].ball, list[at].cell);
+  // There is always a move that keeps you alive. If their plans leave none, the last ones to move think again.
+  for (let guard = 0; guard < (f.hot.includes(f.you.at) ? 0 : 24) && !survivable(f); guard++) {
+    const p = f.rng.pick(f.people.slice(1).filter((q) => q.alive)); const k = p.ranked.indexOf(p.plan);
+    p.plan = p.ranked[k + 1] || [STAY];
   }
-  if (!p.card.complete().length) { m.held = 0; return; }
-  m.held += 1;
-  let how = cashIn(match, p, m.greed, m.held > m.patience);
-  if (how === 'cover' && rng.next() > 0.35 + m.skill * 0.6) how = 'hit';
-  if (how) { match.slam(p.id, how === 'cover'); m.held = 0; }
+  for (const p of f.people) delete p.ranked;
 }
-
-// Who this rival looks at this turn. The page shows it.
-export function chooseAim(match, p) {
-  const { rng } = match; const list = match.rivals(p);
-  if (!list.length) return -1;
-  // most keep staring at the same card for a while
-  if (match.canHit(p, p.aimAt) && rng.next() < 0.6) return p.aimAt;
-  const kind = p.mind.aims;
-  if (kind === 'weakest' && rng.next() < 0.5) return match.weakest(p);
-  if (kind === 'leader') { const top = Math.max(...list.map((x) => x.kos)); return rng.pick(list.filter((x) => x.kos === top)).id; }
-  if (kind === 'payback') { const from = p.inbox.map((e) => e.from).filter((id) => match.canHit(p, id)); if (from.length) return rng.pick(from); }
-  return rng.pick(list).id;
-}
-
-const RATE = { knuckles: 3, corners: 3, stamp: 4, loophole: 3, hardhat: 3, marker: 3, rites: 3, belt: 2, salts: 2, tooth: 2 };
-export function choosePerk(p, rng) {
-  if (rng.next() > 0.3 + p.mind.skill * 0.6) return rng.int(0, p.offer.length - 1);
-  let best = 0;
-  p.offer.forEach((k, i) => { if ((RATE[k] || 1) > (RATE[p.offer[best]] || 1)) best = i; });
-  return best;
+// At least one move leaves you standing, on a tile you can still leave.
+export function survivable(f) {
+  let any = false;
+  for (const d of [STAY, 0, 1, 2, 3]) {
+    const g = f.peek(d); if (!g || !g.you.alive) continue;
+    any = true; if (g.over === 'won' || !g.next.includes(g.you.at) || g.exits(g.you.at).some((i) => !g.next.includes(i))) return true;
+  }
+  return any && f.solids() < 7;
 }

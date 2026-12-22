@@ -2,26 +2,30 @@
 
 | File | Job |
 | --- | --- |
-| `data.js` | every number and all content: rules, rounds, floors, contraband, markers, names |
-| `card.js` | one card: cells, lines, where slabs aim and land, smash, cash. Pure |
-| `logic.js` | `Match`: 100 seats at tables of 7, cages and racks, bingos, hanging slabs, ceiling, KOs, rounds. Pure, no clock |
-| `ai.js` | the rivals. `bot.js` is the playtest bot in seat 0 |
-| `scene.js` | your table, the crowd and everything that flies (two canvases, 1280x720 stage units) |
-| `concrete.js`, `mugs.js` | textures and mugshots, drawn in code. A mugshot is made from one number |
-| `ui.js` | the page. Reads the match, never changes it |
+| `data.js` | every number and all content: floors, rival kinds, tools, overalls, names |
+| `floor.js` | `Floor`: one card. Moving, shoving, leaping, falling, bingos, tools, calling numbers. Pure |
+| `ai.js` | what each rival plans, and `survivable` (is there a way out for you) |
+| `logic.js` | `Run`: five floors, picking tools, the command log, `Run.replay`. Pure, no clock |
+| `bot.js` | the playtest bots, from random to careful |
+| `scene.js` | the canvas: wall, shaft, tiles, people, plans, previews, and the timeline that plays a turn back |
+| `concrete.js`, `figures.js`, `mugs.js` | textures, people and faces, drawn in code. A face is made from one number |
+| `ui.js` | the page around the canvas. Reads the run, never changes it |
 | `audio.js`, `voice_index.js` | effects and beat rendered to buffers at start; announcer clips from `assets/voice.bin` |
-| `save.js` | stats, bolts, days, settings (localStorage + IndexedDB) |
-| `main.js` | the pace of the rivals' turns, input, and what each event looks and sounds like |
+| `save.js` | stats, overalls, sentence, settings and the run in progress (localStorage + IndexedDB) |
+| `main.js` | input, previews, the line of text under the floor, and what each event sounds like |
 
-Redraws: `main.js` draws up to 60 times a second only while `scene.busy()` or the rivals play, 20 while only the lamp swings, 4 while paused. A new animation in `scene.js` must show up in `busy()`. Anything that has to answer at once sets `poke`.
+## Rules
+- Commands are the only way to change anything: `run.play(d)` (0 up, 1 right, 2 down, 3 left, -1 stay), `run.use(tool, cell)`, `run.take(k)`. `run.phase` is `floor`, `pick`, `dead` or `out`.
+- Same seed and same commands give the same run. A saved run is its seed and its `log`, replayed on load, so a rules change can end a saved run in a different place.
+- A turn (`Floor.resolve`): you move, the rivals carry out their plans in order, red tiles drop, a new number is called, and the rivals plan again. Nothing inside a turn is random, so `floor.peek(d)` (a copy that has made the move) is an exact preview.
+- Plans: codes 0-3 step or shove, 4-7 leap. Rivals re-plan when their plans would leave you without a surviving move, unless you ended the turn on a red tile.
+- `floor.events` lists what happened, in order. `scene.play` turns it into a timeline and calls `scene.on(what, event)` at the moment each thing is seen, which is where `main.js` plays its sound.
 
-## Match
-- `new Match({ seed, level, humans, names })`. `phase` is `break` (pick contraband), `turn` (people play) or `rivals`. `events` collects what happened; the page empties it.
-- Commands, the only way a seat changes anything: `play(id, ballId, cell)`, `undo(id)`, `respin(id)`, `slam(id, cover)`, `aim(id, rival)`, `end(id)`, `pick(id, index)`.
-- When every living person has called `end`, call `next()` until the phase changes. Each call runs one seat, so the page can show the rivals one at a time.
-- Slabs: `send` hangs them over exact cells (`inbox`, at most `cap()`; the rest waits in `stack`), `settle` drops them at the end of that card's next turn.
-- Same seed and same commands in the same order give the same match (checked in the playtest).
-- Events: `break perk round turn play undo respin bingo attack land smash rites ceiling ko sit duel over`. `id` is the seat it happened to.
+## Drawing
+`main.js` draws about 60 times a second only while `scene.busy()`, 20 while only the lamp swings, 4 while paused, as an even share of the screen's own refreshes. A new animation in `scene.js` must show up in `busy()`. The canvas never goes above twice 1280x720.
+
+## Page hooks for the smoke test
+`window.__pw`: `state`, `act` (go, tool, use, take), `start`, `save`, `scene`, `cell(i)` (screen position of a tile), `advance(seconds)`. `?manual` stops the clock so that the test drives it, `?seed=` fixes the run, `?level=` starts on a higher floor (not saved).
 
 ## Online play, later
-`humans` lists the seats that are not run by `ai.js`; empty seats stay AIs. A server can run `logic.js` as it is, take commands from clients and send them out again in one order. Nothing in the rules reads the page, the clock or `Math.random`.
+`Run` has one human in seat 0. Real players would all send a move for the same turn before it resolves. `Floor` already resolves everybody in a fixed order from commands, without a clock or `Math.random`, so a server can run it, but the order of play, hidden plans and the fairness guard would need a design of their own.

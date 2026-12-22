@@ -1,24 +1,21 @@
 # Extreme Bingo
 
 - **Title:** Extreme Bingo
-- **One-line pitch:** You are locked in a bunker with 99 mean old people. The only way out is bingo.
+- **One-line pitch:** You are trapped in a bunker, standing on a giant bingo card. When a number is called, its tile drops.
 - **z's brief (2026-12-22):** "extreme bingo", battle royale if it fits; bots first, real multiplayer later if it hits; dark, grimy, brutalist; "should be like ur trapped there".
-- **z's playtest (2026-12-22):** the concept is good, but v1 (mark balls flying past in real time) felt like "spam clicking hoping to get something". v2 is turn-based: no clock, every threat is visible, wins come from planning.
-- **Core verb:** place a ball. You hold 5 balls and play 3 a turn. A ball goes on any open cell under its letter. On its own printed number it is dead on: +1 slab for the bingo, and the mark survives one hit. A ball played on a slab in its column breaks it.
-- **The gamble:** a finished line does nothing until you call BINGO. Cash one line now, or hold for a double (more than twice the slabs) or a triple. Held lines can be broken.
-- **Attacks:** a bingo sends slabs at the rival you picked. They hang over exact cells until the end of that card's next turn, so everyone gets a turn to answer. Only so many hang at once (5 in the first round, more later); the rest is stacked behind them. A bingo also smashes slabs touching the cashed cells and deals those cells new numbers.
-- **Cover:** spend the bingo on the slabs over your own card first (1 point breaks 2). What is left still hits the target.
-- **Lines left is your life bar:** a card has 12 lines. When a slab sits in every one, you are entombed. The bar shows what the hanging slabs will take.
-- **Battle royale:** 100 cards at tables of 7. You see and hit the 6 at your table: their cards, lines left, held bingos (LOADED) and whether they look at you (ON YOU). An empty chair is filled from the other tables. Rounds end at 50, 25 and 10 cards left. Before the first round and between rounds, pick 1 of 3 contraband (20 in the game). The ceiling hangs slabs over everyone, more every round.
-- **KOs:** each adds a slab to all your bingos (up to 6) and puts a gold ball on top of your cage.
-- **Cage:** your own bag of 35 balls plus 1 gold (any cell) and 1 bomb (breaks a 3x3 block). The page counts what is left per letter. Re-spins swap the rack: 2 at the start, 1 more every round.
-- **Trapped:** you wake up in the cells on floor -5. Placement and KOs cut bolts off the next door, and each floor up (Morgue, Boiler Room, Laundry, Car Park) has better rivals and less help. Win on -1 and you get outside. Every match is a day, scratched on the wall. During a match the side walls close in each round.
-- **Win / lose / score:** last card standing wins. Losing still cuts some bolts, so you always get closer to the door. New markers unlock along the way.
-- **Run length:** 25 to 45 turns. Nothing waits for the player, so roughly 4 to 8 minutes.
-- **Controls:** click a ball, then a cell, or drag it there, or click a cell and the best ball for it goes in. Click a rival to aim. 1-6 = balls, Space = BINGO, C = cover, Enter = end turn, R = re-spin, Z = undo.
-- **Screen:** your card in the middle under the rack, 3 rivals of your table on each side, the rest of the room on the outer walls. Cage count left of the card, life bar right, BINGO and COVER under it, one line of advice at the bottom.
-- **Look:** dark, grimy, brutalist. Raw board-marked concrete, one work light per floor, hazard yellow as the only accent, bone paper cards, ink. Rivals are code-drawn mugshots of mean old people. Big Shoulders and Martian Mono type.
-- **Sound:** a grim PA announcer calls every ball (generated with Kokoro, Apache 2.0), everything else is synthesized. A slow industrial beat speeds up each round.
-- **Multiplayer later:** `Match` in `logic.js` is seeded and command-driven (`play`, `undo`, `respin`, `slam`, `aim`, `end`, `pick`). A seat is a human or an AI and both use the same commands, so a server can run the same file.
-- **Out of scope for v1:** online play, a shop, story beyond the waking up and getting out screens.
-- **Playtest bot:** `bot.js` plays seat 0 like a thoughtful person. Checks cover each rule, every contraband, match length, and that planning beats random play (random play never wins).
+- **z's playtests (2026-12-22):** v1 (mark balls flying past) and v2 (turn-based card filling) both felt like "spam clicking hoping i get some spaces". Filling a card from drawn numbers was the problem, so v3 drops it. z picked "The card is the floor".
+- **Core verb:** move. One move a turn: step to a tile next to you, or stay. Walk into somebody and you shove them one tile on and take their place. A hole one tile wide can be leapt over.
+- **The floor:** a 5x5 bingo card over a shaft. Red tiles drop when this turn ends, striped tiles drop the turn after. Whoever stands on one, or is shoved off the edge or into a hole, falls.
+- **No luck inside a turn:** rivals show their plans (arrows, in order) before you move and then carry them out blindly, even straight into a hole. Pointing at a tile shows exactly what your move would do, to everybody. Clicking does exactly that.
+- **BINGO:** the last tile left of a line turns yellow. Step on it to throw everybody else back a tile. Rivals want it too.
+- **Fair:** unless you ended your turn on a red tile, there is always at least one move that survives the next turn.
+- **Battle royale, trapped:** 3125 people went in, five to a card. The last one standing goes up a floor: 3125, 625, 125, 25, 5. You wake up on floor -5 and the street is above floor -1. Falling ends the day, and the next one starts in the cells.
+- **Floors:** Cells (-5); Morgue (-4: pillars, bruisers who shove two tiles); Boiler Room (-3: slabs who cannot be shoved); Laundry (-2: soap, shoved people keep sliding, and a runner who moves twice); Car Park (-1: the Warden, who cannot be shoved and shoves two tiles).
+- **Tools:** after each floor, take 1 of 3. 13 in the game: 7 used by hand once a floor without costing the move (swap places, drop a tile, save a tile, fill a hole, pull, jump, stun) and 6 that always work.
+- **After getting out:** longer sentences, 1 to 5. Sharper rivals, and more numbers from the third on. Overalls to unlock along the way.
+- **Win / lose / score:** win by getting out. Kept: days, floors, KOs, bingos, best sentence.
+- **Run length:** about 30 turns to get out. Nothing waits for the player and there is no timer.
+- **Controls:** mouse: point to see, click to do. Touch and keys: once to see, again to do. A click during the rivals' moves speeds them up.
+- **Look:** dark, grimy, brutalist concrete with one hazard yellow; red only for danger. People and textures are drawn in code.
+- **Sound:** effects without delay, a heavy beat that tightens as the floor runs out, and a grim announcer who calls the numbers.
+- **Out of scope for now:** online play (see `docs/ARCHITECTURE.md`), other card sizes, story.
