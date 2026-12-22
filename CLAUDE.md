@@ -3,24 +3,24 @@
 This repo is one small game made from the studio web template (`MiBingy/web-game-template`). Read `GAME.md` first: it is the design and the scope.
 
 ## Scope (jam rules)
-- One core mechanic, one screen. A match is 25 to 45 turns, about 4 to 8 minutes (z lifted the size limit for games on 2026-12-16).
+- One core mechanic, one screen. A run to the street is about 30 turns (z lifted the size limit for games on 2026-12-16).
 - Cut features before cutting polish. If it is not in `GAME.md`, it is out of scope.
 
 ## Stack and layout
 - Plain JavaScript ES modules, HTML and CSS. No bundler, no framework, no build step: `game/` is the web build.
 - `game/index.html` the page, `game/css/style.css` the interface, `game/js/` code, `game/assets/` sprites and fonts, `tests/` the playtest, `tools/` scripts.
-- Keep the rules pure and runnable in Node (`data.js`, `card.js`, `logic.js`, `ai.js`, `bot.js`: no DOM), seeded, and driven only by commands: online play is planned. Drawing lives in `scene.js`, the page in `index.html` and `main.js`. Split `main.js` (for example a `ui.js`) once it grows past ~300 lines.
+- Keep the rules pure and runnable in Node (`data.js`, `floor.js`, `logic.js`, `ai.js`, `bot.js`: no DOM), seeded, and driven only by commands: online play may come later. Drawing lives in `scene.js`, the page in `index.html` and `main.js`. Split `main.js` (for example a `ui.js`) once it grows past ~300 lines.
 - `docs/ARCHITECTURE.md` is the contract between modules. Change it together with the code.
 - `window.__pw` exposes the game for the browser smoke test. Keep it working.
 
 ## Look (this game: dark, grimy, brutalist; z asked for it on 2026-12-22. NOT pixel art)
 - Raw board-marked concrete, hard rectangles, no rounded corners, no gradients as decoration. One accent: hazard yellow (`--hazard`). Ink red is for marks, blood red only for danger. Each floor has its own work light (`LEVELS` in `data.js`).
 - Type: Big Shoulders (numbers, buttons), Big Shoulders Stencil (stamped words), Martian Mono (small text).
-- Rivals are mugshots drawn in code (`mugs.js`) from one number. Textures come from `concrete.js`. The only image-like files are fonts.
+- People are drawn in code (`figures.js`, faces in `mugs.js`) from one number. Textures come from `concrete.js`. The only image-like files are fonts.
 - Everything sits on a fixed 1280x720 stage that is scaled to the window.
-- No reflexes and no hidden hits: z rejected the real-time v1 as spam clicking. Nothing runs on a clock, and every slab is shown over its cell a turn before it lands.
-- Words over the player's card last about half a second.
-- Sound must have no delay: effects are rendered to buffers at start (`audio.js`). The beat runs on its own and speeds up each round.
+- No reflexes and no hidden hits: z rejected v1 (real time) and v2 (filling a card) as "spam clicking hoping i get some spaces". Nothing runs on a clock, nothing inside a turn is random, and the preview of a move is exactly what the move does (the playtest checks it).
+- Nothing may cover the floor while people move on it: words over it are short and small, BINGO is shown under it.
+- Sound must have no delay: effects are rendered to buffers at start (`audio.js`). The beat runs on its own and speeds up as the floor runs out.
 - Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.
 
 ## Done means

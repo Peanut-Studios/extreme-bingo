@@ -9,34 +9,22 @@
 </head>
 <body>
 <div id="stage">
-  <canvas id="back"></canvas>
+  <canvas id="view"></canvas>
   <div id="play" class="off">
-    <header class="topbar">
-      <div class="brand">EXTREME<br>BINGO</div>
-      <div class="ticker" id="ticker"></div>
-      <div class="count"><b id="alive">100</b><span><i id="roundName">INTAKE</i><em id="roundGoal">until 50 are left</em></span></div>
-      <div class="held" id="held"></div>
-      <div class="kos" data-tip="<h4>KOs</h4>Every KO adds a slab to all your bingos, up to 6, and puts a gold ball on top of your cage."><b id="kos">0</b>KO</div>
-      <button class="gear" data-act="settings" aria-label="Settings" id="gear"></button>
-    </header>
-    <div class="belt" id="belt"><div class="rollers"></div><div class="balls" id="balls"></div><div class="toplay" id="toplay" data-tip="<h4>BALLS TO PLAY</h4>You play 3 a turn. The ones you keep stay in your rack."><u>TO PLAY</u><span id="pips"></span></div></div>
-    <div class="side cage" id="cage" data-tip="<h4>YOUR CAGE</h4>The balls you have not drawn yet, by letter. When it is empty, all 35 numbers go back in."><u>CAGE</u><div id="cageRows"></div></div>
-    <div class="card" id="card"><div class="head" id="head"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><div class="cells" id="cells"></div><div class="stampword" id="stampword"></div></div>
-    <div class="side life" id="life" data-tip="<h4>LINES LEFT</h4>This is your life bar. A line with a slab in it can't be won. When every line is blocked, you are entombed. Red bars go when the slabs over your card drop."><u>LINES</u><div class="bars" id="bars"></div><b id="lifeN">12</b><em id="lifeTo"></em></div>
-    <button class="side tool" id="respin" data-act="respin" data-tip="<h4>RE-SPIN (R)</h4>Throw your rack back in the cage and draw new balls. You get 1 more every round."></button>
-    <button class="slam" id="slam" data-act="slam"><b id="slamText">BINGO</b><span id="slamInfo"></span></button>
-    <button class="cover" id="cover" data-act="cover" data-tip="<h4>COVER (C)</h4>Cash the same lines, but break the slabs over your own card first. One point blocks 2 slabs. What is left still hits your target."></button>
-    <button class="side tool" id="undo" data-act="undo" data-tip="<h4>UNDO (Z)</h4>Take back the last ball you played this turn."></button>
+    <div class="brand">EXTREME <b>BINGO</b></div>
+    <div class="where" id="where"></div>
+    <div class="tools" id="tools"></div>
+    <div class="calls" id="calls"></div>
+    <div class="rivals" id="rivals"></div>
+    <button class="gear" data-act="settings" aria-label="Settings" id="gear"></button>
     <div class="status" id="status"></div>
-    <button class="end" id="end" data-act="end">END TURN</button>
     <div class="banner" id="banner"></div>
     <div class="vignette" id="vignette"></div>
   </div>
-  <canvas id="front"></canvas>
-  <div class="ball ghost" id="ghost"></div>
   <div class="offer" id="offer"></div>
   <div class="title" id="title"></div>
   <div class="story" id="story"></div>
+  <div class="lift-door" id="door"><i></i><i></i><b id="doorNo"></b></div>
   <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
 </div>
 <div class="tip" id="tip"></div>

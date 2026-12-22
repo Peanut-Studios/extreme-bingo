@@ -1,6 +1,6 @@
-// Browser smoke test: serves the game, lets the playtest bot play a whole match through real mouse clicks,
+// Browser smoke test: serves the game, lets the playtest bot play a whole run through real mouse clicks,
 // fails on any script error, and saves screenshots. The page runs with ?manual, so this test drives the clock
-// and a slow machine plays the same match as a fast one.
+// and a slow machine plays the same run as a fast one.
 // Run: node tests/smoke.mjs [dir]   (dir defaults to game/; verify.sh passes build/web)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,8 +14,8 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch();
 const failures = []; const errors = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
-async function open(query, viewport = { width: 1280, height: 720 }) {
-  const page = await browser.newPage({ viewport });
+async function open(query, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...options });
   page.setDefaultTimeout(10000);
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -25,114 +25,98 @@ async function open(query, viewport = { width: 1280, height: 720 }) {
   return page;
 }
 const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png` });
-const clickOn = async (page, sel) => {
-  const at = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, sel);
-  if (!at) return false;
-  await page.mouse.click(...at); return true;
-};
+const run = (page, fn, arg) => page.evaluate(fn, arg);
+// Lets the picture catch up with the rules.
+const settle = (page) => run(page, () => { const w = window.__pw; for (let i = 0; i < 80 && !w.scene.idle; i++) w.advance(0.25); w.advance(0.1); });
 
-async function wholeMatch() {
-  const page = await open('?manual&seed=4223');
-  await page.waitForTimeout(5600); await shot(page, '0-wake');
-  await page.click('[data-act="wake"]');
-  await page.waitForTimeout(300); await shot(page, '1-title');
-  await page.evaluate(async () => {
-    const { Bot } = await import('./js/bot.js');
-    const bot = new Bot({ seed: 9 });
-    // Lets the rivals play until the bot wants to do something; returns the thing to click.
-    window.__next = () => {
-      const { state, advance, scene } = window.__pw; const g = state.match;
-      for (let i = 0; i < 400; i++) {
-        if (state.phase !== 'play') return { over: true };
-        const a = bot.decide(g);
-        if (a) {
-          const t = a.type === 'aim' && scene.byId[a.at];
-          return { ...a, turn: g.turn, spot: t ? [t.tx + t.tw / 2, t.ty + t.th / 2] : null, sel: { pick: `[data-pick="${a.index}"]`, play: `[data-ball="${a.ball}"]`, slam: a.cover ? '#cover' : '#slam', respin: '#respin', end: '#end' }[a.type] };
-        }
-        advance(0.2);
-      }
-      return {};
-    };
-  });
-  await page.addStyleTag({ content: '.ball { transition: none !important; }' }); // the bot clicks faster than balls roll
-  await page.click('[data-act="start"]');
-  await page.waitForTimeout(900); await shot(page, '2-contraband');
-  const shots = [[1, '3-start'], [4, '4-intake'], [12, '5-lockdown'], [20, '6-crush'], [28, '7-pit']];
-  const did = {}; let missed = 0;
-  const ballAt = (id) => page.evaluate((x) => { const q = document.querySelector(`[data-ball="${x}"]`); const m = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(q.style.transform); return [372 + Number(m[1]) + 32, 68 + 34]; }, id); // where it rolls to
-  for (let i = 0; i < 900; i++) {
-    const a = await page.evaluate(() => window.__next());
-    if (a.over) break;
-    if (!a.type) { check(false, 'the match goes on'); break; }
-    if (shots.length && a.turn >= shots[0][0] && a.type === 'play') { await page.waitForTimeout(1900); await shot(page, shots.shift()[1]); }
-    did[a.type] = (did[a.type] || 0) + 1;
-    if (a.type === 'aim') { await page.waitForTimeout(500); await page.mouse.click(...a.spot); } else if (a.type === 'play') {
-      const from = await ballAt(a.ball);
-      if (did.play % 5 === 0) { // now and then drag the ball instead of clicking it
-        const to = await page.evaluate((c) => { const q = document.querySelector(`[data-cell="${c}"]`).getBoundingClientRect(); return [q.x + 37, q.y + 37]; }, a.cell);
-        await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(from[0] + 20, from[1] + 40); await page.mouse.move(...to); await page.mouse.up();
-      } else { await page.mouse.click(...from); if (!await clickOn(page, `[data-cell="${a.cell}"]`)) missed += 1; }
-      if (!await page.evaluate((id) => !window.__pw.state.match.players[0].rack.some((b) => b.id === id), a.ball)) { missed += 1; if (missed > 5) break; }
-    } else if (!await clickOn(page, a.sel)) missed += 1;
+// The bot plays from the cell to the street, only with the mouse. Seed picked so that it gets out.
+async function wholeRun() {
+  const page = await open('?manual&seed=2012');
+  await page.waitForTimeout(5400); await shot(page, '0-wake');
+  await page.click('[data-act="wake"]'); await page.waitForTimeout(200); await shot(page, '1-title');
+  await run(page, async () => { const { Bot } = await import('./js/bot.js'); window.bot = new Bot({ seed: 7 }); });
+  await page.click('[data-act="start"]'); await settle(page); await page.waitForTimeout(1700); await shot(page, '2-start');
+  const did = { moves: 0, tools: 0, picks: 0 }; let missed = 0; const want = new Set(['shove', 'bingo', 'ko', 'preview', 'tool']);
+  for (let i = 0; i < 120; i++) {
+    const phase = await run(page, () => window.__pw.state.run.phase);
+    if (phase === 'dead' || phase === 'out') break;
+    if (phase === 'pick') {
+      await page.waitForSelector('#offer.on [data-pick="1"]'); await page.waitForTimeout(320); if (!did.picks) await shot(page, '6-offer');
+      const k = await run(page, () => window.bot.pick(window.__pw.state.run)); await page.click(`[data-pick="${k}"]`); did.picks += 1;
+      await page.waitForFunction(() => !document.querySelector('#door').classList.contains('shut')); await settle(page);
+      if (did.picks === 4) { await page.waitForTimeout(1700); await shot(page, '7-top-floor'); }
+      continue;
+    }
+    // what the bot wants, as something to click, and what it will do
+    const a = await run(page, () => {
+      const w = window.__pw; const r = w.state.run; const f = r.floor; const m = window.bot.decide(r); const y = f.you.at; const col = [0, 1, 0, -1]; const row = [-1, 0, 1, 0];
+      if (m.tool) return { tool: m.tool, spot: w.cell(m.at), log: r.log.length };
+      const way = m.move < 0 ? null : f.way(y, m.move); const n = way === null ? 0 : way > 3 ? 2 : 1; const to = m.move < 0 ? y : y + (row[m.move] * 5 + col[m.move]) * n;
+      const g = f.copy(); g.resolve(m.move); return { spot: w.cell(to), log: r.log.length, events: g.events.map((e) => e.type), down: f.alive().length - g.alive().length };
+    });
+    if (a.tool) { await page.click(`[data-tool="${a.tool}"]`); if (want.delete('tool')) { await page.waitForTimeout(80); await shot(page, '5-tool'); } if (a.tool !== 'flash') await page.mouse.click(...a.spot); did.tools += 1; } else {
+      await page.mouse.move(a.spot[0], a.spot[1] + 6);
+      if (a.down && want.delete('preview')) { await page.waitForTimeout(150); await shot(page, '3-preview'); }
+      await page.mouse.down(); await page.mouse.up(); did.moves += 1;
+      if (a.events.includes('bingo') && want.has('bingo')) { want.delete('bingo'); for (let k = 0; k < 60 && !await run(page, () => !!window.__pw.scene.line); k++) await run(page, () => window.__pw.advance(0.07)); await run(page, () => window.__pw.advance(0.1)); await page.waitForTimeout(250); await shot(page, '4-bingo'); } else if (a.down > 1 && want.delete('ko')) { for (let k = 0; k < 60 && !await run(page, () => window.__pw.scene.falling.length); k++) await run(page, () => window.__pw.advance(0.07)); await run(page, () => window.__pw.advance(0.2)); await page.waitForTimeout(60); await shot(page, '4-falling'); }
+    }
+    if (await run(page, () => window.__pw.state.run.log.length) !== a.log + 1) { missed += 1; if (missed > 3) break; }
+    await settle(page);
   }
-  await page.waitForSelector('#modal.on [data-act="start"]', { timeout: 10000 }).catch(() => {});
-  await page.waitForTimeout(400); await shot(page, '8-over');
-  const r = await page.evaluate(() => { const p = window.__pw.state.match.players[0]; return { phase: window.__pw.state.phase, place: p.place, kos: p.kos, bingos: p.bingos, marks: p.marks, turn: window.__pw.state.match.turn, games: window.__pw.save.stats.games, bolts: window.__pw.save.bolts }; });
-  console.log(`smoke: place ${r.place}, ${r.kos} KOs, ${r.bingos} bingos, ${r.marks} marks, ${r.turn} turns, clicks ${JSON.stringify(did)}`);
-  check(r.phase === 'over' && r.place >= 1, 'the bot plays a whole match by clicking the real page');
-  check(r.bingos >= 3 && r.marks >= 20, 'playing balls and calling bingo work in the browser');
-  check(did.pick >= 1 && did.slam === r.bingos, 'every bingo click cashed a bingo');
-  check(missed === 0, `every ball lands where the bot puts it${missed ? ` (${missed} missed)` : ''}`);
-  check(r.games === 1 && r.bolts > 0, 'the result is recorded');
-  await page.click('#modal [data-act="start"]'); await page.waitForTimeout(200);
-  check(await page.evaluate(() => window.__pw.state.phase === 'play' && window.__pw.state.match.aliveCount === 100), 'the next day starts a fresh match');
-  await page.keyboard.press('1'); await page.waitForTimeout(2200);
-  // keys and undo: pick the first ball, play it on an open cell of its column, take it back
-  const cell = await page.evaluate(() => { const { state } = window.__pw; const g = state.match; const p = g.players[0]; const k = p.rack.findIndex((b) => b.kind === 'num'); return [k + 1, [...Array(25).keys()].find((i) => g.effect(p, p.rack[k], i))]; });
-  await page.keyboard.press(String(cell[0])); await clickOn(page, `[data-cell="${cell[1]}"]`);
-  const two = await page.evaluate(() => window.__pw.state.match.players[0].plays); await clickOn(page, '#undo');
-  check(two === 2 && await page.evaluate(() => window.__pw.state.match.players[0].plays === 3), 'keys pick a ball, and undo takes it back');
-  await clickOn(page, `[data-cell="${cell[1]}"]`);
-  check(await page.evaluate(() => window.__pw.state.match.players[0].plays === 2), 'clicking a cell plays the ball that fits');
-  await page.keyboard.press('r'); check(await page.evaluate(() => window.__pw.state.match.players[0].respins === 1), 'the re-spin works');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300); await shot(page, '9-pause');
-  check(await page.isVisible('[data-act="quit"]'), 'Escape pauses');
-  await page.click('[data-act="quit"]');
-  check(await page.isVisible('#title.on [data-act="start"]'), 'quitting goes back to the title');
-  await page.reload(); await page.waitForSelector('body[data-ready="1"]');
-  check((await page.evaluate(() => window.__pw.save.bolts)) === r.bolts, 'progress is still there after a reload');
+  const r = await run(page, () => { const w = window.__pw; const q = w.state.run; return { phase: q.phase, floor: q.at, kos: q.kos, bingos: q.bingos, turns: q.turns, games: w.save.stats.games, escapes: w.save.stats.escapes, saved: w.save.run }; });
+  console.log(`smoke: ${r.phase} on floor ${r.floor - 5}, ${r.kos} KOs, ${r.bingos} bingos, ${r.turns} turns, clicks ${JSON.stringify(did)}`);
+  check(r.phase === 'out', 'the bot gets from the cells to the street by clicking the real page');
+  check(missed === 0 && did.moves >= 15, `every click makes the move it shows${missed ? ` (${missed} missed)` : ''}`);
+  check(did.picks === 4 && did.tools >= 1, 'tools are picked between floors and used by hand');
+  check(r.games === 1 && r.escapes === 1 && r.saved === null, 'the run is recorded');
+  await page.waitForSelector('#story.on.bright [data-act="outside"]'); await page.waitForTimeout(5400); await shot(page, '8-out');
+  await page.click('[data-act="outside"]'); await page.waitForTimeout(200);
+  check(await page.isVisible('#title.on [data-sentence="1"]'), 'a longer sentence opens after getting out'); await shot(page, '9-title-after');
   await page.close();
 }
 
-// Winning on the top level gets you out.
-async function wayOut() {
-  const last = await open('?manual&seed=5&level=4');
-  await last.evaluate(() => { const w = window.__pw; w.start(); w.act.pick(0); const g = w.state.match;
-    const [q] = g.rivals(g.players[0]); for (const p of g.players) if (p.id && p !== q && p.alive) g.entomb(p);
-    q.card.st = q.card.st.map((v, i) => (i > 1 && i !== 12 ? 2 : v)); q.inbox = [{ from: 0, cells: [0, 1], wait: 0 }]; q.mind.skill = 0; q.rack = []; q.plays = 0; g.events = [];
-    w.act.end(); for (let i = 0; i < 20; i++) w.advance(0.5); });
-  await last.waitForSelector('#story.on.bright [data-act="outside"]'); await last.waitForTimeout(2600); await shot(last, '11-out');
-  check(await last.evaluate(() => window.__pw.save.stats.escapes === 1), 'winning on the top level gets you out');
-  await last.close();
+// Falling, waking up again, saving in the middle of a run, keys.
+async function downAndBack() {
+  const page = await open('?manual&seed=12');
+  await page.click('[data-act="wake"]'); await page.click('[data-act="start"]'); await settle(page);
+  check(await run(page, () => { const f = window.__pw.state.run.floor; return f.turn === 1 && f.alive().length === 5; }), 'a new day starts with five people on the card');
+  const key = await run(page, () => { const f = window.__pw.state.run.floor; const d = [0, 1, 3].find((x) => f.can(x) && f.peek(x).you.alive); return ['ArrowUp', 'ArrowRight', '', 'ArrowLeft'][d]; });
+  await page.keyboard.press(key); await page.waitForTimeout(80);
+  check(await run(page, () => window.__pw.state.run.floor.turn === 1), 'a key shows the move first');
+  await page.keyboard.press(key); await settle(page);
+  check(await run(page, () => window.__pw.state.run.floor.turn === 2), 'the same key again makes it');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(250); await shot(page, '10-pause'); check(await page.isVisible('[data-act="leave"]'), 'Escape pauses');
+  await page.click('[data-act="leave"]'); await page.reload(); await page.waitForSelector('body[data-ready="1"]');
+  await page.click('[data-act="resume"]'); await settle(page);
+  check(await run(page, () => window.__pw.state.run.floor.turn === 2 && window.__pw.state.run.log.length === 1), 'a run goes on after a reload');
+  for (let i = 0; i < 40 && await run(page, () => window.__pw.state.run.phase === 'floor'); i++) { // walk into trouble
+    await run(page, () => { const w = window.__pw; const f = w.state.run.floor; const d = [-1, 0, 1, 2, 3].filter((x) => f.can(x)); w.act.go(d.find((x) => !f.peek(x).you.alive) ?? d[0]); }); await settle(page);
+  }
+  await page.waitForSelector('#modal.on [data-act="start"]'); await page.waitForTimeout(350); await shot(page, '11-down');
+  check(await run(page, () => window.__pw.state.phase === 'over' && window.__pw.save.stats.games === 1 && !window.__pw.save.run), 'falling ends the day');
+  await page.click('#modal [data-act="start"]'); await settle(page);
+  check(await run(page, () => window.__pw.state.phase === 'play' && window.__pw.state.run.at === 0), 'and the next one starts at the bottom');
+  await page.close();
 }
 
-// The real clock, on a phone-sized window.
-async function phoneWindow() {
-  const phone = await open('?seed=7', { width: 844, height: 390 });
-  await phone.click('[data-act="wake"]'); await phone.click('[data-act="start"]'); await phone.waitForTimeout(500); await phone.keyboard.press('1');
-  await phone.waitForTimeout(1800); await shot(phone, '10-phone');
-  await phone.keyboard.press('Enter');
-  await phone.waitForFunction(() => window.__pw.state.match.turn === 2 && window.__pw.state.match.phase === 'turn', null, { timeout: 30000 });
-  check(true, 'the rivals play by themselves on a small screen');
+// The real clock, with a finger, on a phone-sized window.
+async function phone() {
+  const page = await open('?seed=7', { viewport: { width: 844, height: 390 }, hasTouch: true });
+  await page.tap('[data-act="wake"]'); await page.tap('[data-act="start"]'); await page.waitForFunction(() => window.__pw.scene.idle, null, { timeout: 15000 });
+  const spot = await run(page, () => { const w = window.__pw; const f = w.state.run.floor; const d = [0, 1, 3].find((x) => f.can(x) && f.way(f.you.at, x) < 4 && f.peek(x).you.alive); return w.cell(f.you.at + [-5, 1, 5, -1][d]); });
+  await page.touchscreen.tap(...spot); await page.waitForTimeout(250); await shot(page, '12-phone');
+  check(await run(page, () => window.__pw.state.run.floor.turn === 1), 'the first tap shows the move');
+  await page.touchscreen.tap(...spot); await page.waitForFunction(() => window.__pw.state.run.floor.turn === 2 && window.__pw.scene.idle, null, { timeout: 20000 });
+  check(true, 'the second tap makes it, and the turn plays by itself');
   // A resting screen must not keep a graphics card busy.
-  await phone.waitForFunction(() => !window.__pw.scene.busy(), null, { timeout: 15000 });
-  const rate = async () => phone.evaluate(async () => { const { scene } = window.__pw; const n = scene.draws; const t = performance.now(); await new Promise((r) => setTimeout(r, 2000)); return (scene.draws - n) / ((performance.now() - t) / 1000); });
-  const rest = await rate(); await phone.keyboard.press('Escape'); await phone.waitForTimeout(300); const paused = await rate();
+  await page.waitForFunction(() => !window.__pw.scene.busy(), null, { timeout: 15000 });
+  const rate = async () => run(page, async () => { const { scene } = window.__pw; const n = scene.draws; const t = performance.now(); await new Promise((r) => setTimeout(r, 2000)); return (scene.draws - n) / ((performance.now() - t) / 1000); });
+  const rest = await rate(); await page.keyboard.press('Escape'); await page.waitForTimeout(300); const paused = await rate();
   check(rest < 25 && paused < 8, `the game rests while you think (${rest.toFixed(0)} redraws a second, ${paused.toFixed(0)} paused)`);
-  await phone.close();
+  await page.close();
 }
 
-await Promise.all([wholeMatch, wayOut, phoneWindow].map((f) => f().catch((e) => check(false, `${f.name}: ${e}`))));
+await Promise.all([wholeRun, downAndBack, phone].map((f) => f().catch((e) => check(false, `${f.name}: ${e}`))));
 check(errors.length === 0, `no script errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 await browser.close(); server.close();
 if (failures.length) { console.log('SMOKE FAIL'); process.exit(1); }

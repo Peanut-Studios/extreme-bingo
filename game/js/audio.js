@@ -77,6 +77,12 @@ function build() {
   R('defuse', 0.35, (d, sr) => { add.metal(d, sr, { f: 1500, len: 0.1, gain: 0.4 }); add.noise(d, sr, { t: 0.04, len: 0.28, gain: 0.7, lp: 7000, hp: 1800 }); });
   R('click', 0.06, (d, sr) => { add.noise(d, sr, { len: 0.02, gain: 0.9, lp: 3500 }); add.drop(d, sr, { f0: 260, f1: 120, len: 0.05, gain: 0.6 }); });
   R('heart', 0.5, (d, sr) => { add.drop(d, sr, { f0: 70, f1: 38, len: 0.18, gain: 1.4 }); add.drop(d, sr, { t: 0.2, f0: 64, f1: 34, len: 0.2, gain: 1.1 }); });
+  R('step', 0.12, (d, sr) => { add.drop(d, sr, { f0: 130, f1: 58, len: 0.09, gain: 0.8 }); add.noise(d, sr, { len: 0.04, gain: 0.8, lp: 1500 }); add.noise(d, sr, { t: 0.03, len: 0.07, gain: 0.3, lp: 3800, hp: 900 }); });
+  R('leap', 0.34, (d, sr) => { add.noise(d, sr, { len: 0.3, gain: 0.7, lp: 2200, hp: 400, attack: 0.1, decay: 4 }); });
+  R('shove', 0.34, (d, sr) => { add.drop(d, sr, { f0: 170, f1: 48, len: 0.2, gain: 1.3 }); add.noise(d, sr, { len: 0.07, gain: 1.4, lp: 1600 }); add.horn(d, sr, { t: 0.02, f: 118, len: 0.13, gain: 0.3, lp: 700 }); drive(d, 1.4); });
+  // somebody going down: a shout sliding away, then a thud far below
+  R('fall', 1.5, (d, sr, n) => { let ph = 0; let y = 0; let z = 0; for (let i = 0; i < n * 0.6; i++) { const x = i / sr; const f = 330 * Math.exp(-x * 1.1) + 14 * Math.sin(TAU * 7 * x); ph += f / sr; const v = (ph % 1) * 2 - 1; y += 0.16 * (v - y); z += 0.03 * (y - z); d[i] += (y - z) * 1.1 * Math.min(1, x / 0.02) * Math.exp(-x * 3.4); } add.drop(d, sr, { t: 0.95, f0: 80, f1: 30, len: 0.5, gain: 0.8 }); add.noise(d, sr, { t: 0.95, len: 0.35, gain: 0.9, lp: 320 }); });
+  R('crack', 0.6, (d, sr) => { add.noise(d, sr, { len: 0.05, gain: 1.6, lp: 6000, hp: 500 }); add.rubble(d, sr, { len: 0.5, count: 22, gain: 0.9, lp: 3000 }); add.drop(d, sr, { t: 0.02, f0: 110, f1: 32, len: 0.45, gain: 1.1 }); drive(d, 1.5); });
   // the beat
   R('kick', 0.3, (d, sr) => { add.drop(d, sr, { f0: 150, f1: 40, len: 0.28, gain: 1.2, bend: 30 }); add.noise(d, sr, { len: 0.012, gain: 0.5, lp: 3000 }); drive(d, 1.8); });
   R('snare', 0.24, (d, sr) => { add.noise(d, sr, { len: 0.2, gain: 1, lp: 4200, hp: 300 }); add.drop(d, sr, { f0: 220, f1: 130, len: 0.1, gain: 0.5 }); drive(d, 1.5); });
@@ -124,6 +130,11 @@ async function loadVoice() {
   } catch { /* no announcer: the balls still show the number */ }
 }
 
+// The numbers of a turn, one after the other. A new turn replaces what is left of the last one.
+let calls = [];
+const call = (keys) => { calls = keys.slice(); };
+function pump() { if (calls.length && ctx && ctx.currentTime >= talkUntil) say(calls.shift(), 0, 1.12); }
+
 // ---------- the beat: 8 steps per bar ----------
 const BARS = [
   { kick: 'x.......', snare: '........', hat: '..x...x.', pipe: '....x...', bass: 'A.......' },
@@ -150,7 +161,7 @@ function beat(intensity, every) {
   nextBar += every;
 }
 
-const loop = (intensity, every) => { if (ctx && ctx.state === 'running' && ctx.currentTime >= nextBar - 0.08) beat(intensity, every); };
+const loop = (intensity, every) => { pump(); if (ctx && ctx.state === 'running' && ctx.currentTime >= nextBar - 0.08) beat(intensity, every); };
 
 function levels() {
   if (!ctx) return;
@@ -159,7 +170,7 @@ function levels() {
 
 export const audio = {
   settings,
-  play, say, loop,
+  play, say, call, loop,
   get ready() { return !!ctx; },
   // Call from the first click: browsers only allow sound after one.
   init() {

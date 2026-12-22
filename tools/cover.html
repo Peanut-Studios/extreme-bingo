@@ -4,33 +4,37 @@
 <style>html, body { width: 630px; height: 500px; overflow: hidden; } canvas { position: absolute; left: 0; top: 0; width: 630px; height: 500px; }</style></head>
 <body><canvas id="c" width="630" height="500"></canvas>
 <script type="module">
-import { paintWall, slab, canvas } from '../game/js/concrete.js';
+import { canvas } from '../game/js/concrete.js';
 import { Scene } from '../game/js/scene.js';
+import { drawFigure, FW, FEET } from '../game/js/figures.js';
 import { makeLook } from '../game/js/mugs.js';
-import { Card, MARK, SLAB } from '../game/js/card.js';
-import { makeRng } from '../game/js/rng.js';
-import { LEVELS } from '../game/js/data.js';
+import { SUITS } from '../game/js/data.js';
 await Promise.all(['900 40px "Big Shoulders"', '900 40px "Big Shoulders Stencil"'].map((f) => document.fonts.load(f)));
 const c = document.getElementById('c').getContext('2d');
-c.save(); c.scale(0.7, 0.7); paintWall(c, 900, 715, { ...LEVELS[0], wall: '#5a5448' }, 0); c.restore();
-const scene = new Scene(canvas(10, 10), canvas(10, 10)); scene.k = 1; scene.me = { id: -1 }; scene.match = { falling: () => [], power: () => ({ n: 0 }) };
-const tile = (look, seed, name, marks, slabs, x, y, w, rot, kos = 0) => {
-  const card = new Card(makeRng(seed)); for (const i of marks) card.st[i] = MARK; for (const i of slabs) card.st[i] = SLAB;
-  const t = { p: { id: seed, alive: true, name, kos, card, boss: false, aimAt: -2 }, big: true, look: makeLook(look), tw: w, th: w / 0.66 }; scene.drawTile(t);
-  c.save(); c.translate(x + w / 2, y + t.th / 2); c.rotate(rot); c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 18; c.shadowOffsetY = 9; c.drawImage(t.cv, -w / 2, -t.th / 2, w, t.th); c.restore();
+c.fillStyle = '#0b0a08'; c.fillRect(0, 0, 630, 500);
+const glow = c.createRadialGradient(400, 330, 10, 400, 330, 330); glow.addColorStop(0, '#5a3a10'); glow.addColorStop(1, '#0b0a08'); c.fillStyle = glow; c.fillRect(0, 0, 630, 500);
+const scene = new Scene(canvas(10, 10)); scene.k = 2;
+// tiles: number, state, x, y. A gap in the grid is a hole.
+const TS = 1.36; const num = {}; scene.num = num;
+const tile = (n, state, x, y, rot = 0, s = TS, alpha = 1) => { num[n % 25] = n; const q = scene.tile(n % 25, state); c.save(); c.globalAlpha = alpha; c.translate(x + (q.w * s) / 2, y + (q.h * s) / 2); c.rotate(rot); c.drawImage(q, (-q.w * s) / 2, (-q.h * s) / 2, q.w * s, q.h * s); c.restore(); };
+const TX = [-86, 104, 294, 484]; const TY = [196, 321, 446];
+tile(24, 'hot', 330, 352, 0.32, 1.0, 0.9); tile(17, '', 500, 400, -0.5, 0.6, 0.45);
+tile(3, '', TX[0], TY[0]); tile(12, 'next', TX[1], TY[0]); tile(21, '', TX[2], TY[0]); tile(32, 'hot', TX[3], TY[0]);
+tile(1, 'hot', TX[0], TY[1]); tile(8, '', TX[1], TY[1]);
+tile(5, '', TX[0], TY[2]); tile(14, '', TX[1], TY[2]); tile(29, 'next', TX[3], TY[2]);
+const man = (o, x, y, s, rot = 0, shade = true) => {
+  if (shade) { c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.ellipse(x, y - 2, 40 * s, 11 * s, 0, 0, 7); c.fill(); }
+  c.save(); c.translate(x, y - (rot ? 60 * s : 0)); c.rotate(rot); c.scale(s, s); c.translate(-FW / 2, -FEET + (rot ? 60 : 0)); drawFigure(c, o); c.restore();
 };
-tile(4, 3, 'KNUCKLES GUS', [1, 6, 8, 13], [0, 3, 4, 9, 14, 17, 18, 21, 22, 23], 22, 236, 158, -0.07);
-tile(5, 5, 'BONE SAW RUTH', [3, 7, 11, 20], [1, 2, 5, 10, 15, 16, 18, 19, 24], 450, 236, 158, 0.07);
-tile(10, 9, 'ETHEL UNLEADED', [0, 6, 18, 24, 4, 8, 16, 20, 2, 10, 14], [], 214, 196, 202, 0, 9);
-// slabs coming down
-for (const [x, y, s, r, k] of [[20, 196, 62, 0.5, 2], [548, 190, 70, -0.4, 3], [182, 216, 34, 0.9, 4], [424, 222, 40, 0.3, 5], [6, 440, 74, -0.2, 6], [556, 442, 66, 0.35, 7], [176, 462, 42, 0.2, 8], [414, 456, 46, -0.5, 2]]) {
-  c.save(); c.translate(x + s / 2, y + s / 2); c.rotate(r); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 10; c.shadowOffsetY = 6; const q = canvas(s, s); slab(q.getContext('2d'), 0, 0, s, s, k, { base: '#77736a' }); c.drawImage(q, -s / 2, -s / 2); c.restore();
-}
+man({ look: makeLook(12), label: '354' }, 588, 296, 1.1);
+// the shove
+c.save(); c.translate(318, 366); c.fillStyle = '#f0b400'; c.strokeStyle = '#100e0c'; c.lineWidth = 10; c.lineJoin = 'round'; c.beginPath(); for (const [x, y] of [[-26, -15], [44, -15], [44, -38], [96, 0], [44, 38], [44, 15], [-26, 15]]) c.lineTo(x, y); c.closePath(); c.stroke(); c.fill(); c.restore();
+man({ look: makeLook(1), suit: [SUITS[0].a, SUITS[0].b], label: 'YOU' }, 206, 432, 1.62);
+man({ look: makeLook(4), label: '2448' }, 486, 432, 1.42, 0.62, false);
 // title
-c.fillStyle = 'rgba(12,10,8,.55)'; c.fillRect(0, 0, 630, 188);
-c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineJoin = 'round';
-const word = (t, y, size, color, width) => { c.font = `900 ${size}px 'Big Shoulders Stencil'`; const w = c.measureText(t).width; c.save(); c.translate(24, y); c.scale(width / w, 1); c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(t, 5, 6); c.fillStyle = color; c.fillText(t, 0, 0); c.restore(); };
-word('EXTREME', 62, 64, '#ece4d2', 582); word('BINGO', 184, 144, '#f0b400', 582);
-c.globalCompositeOperation = 'multiply'; const g = c.createRadialGradient(315, 230, 180, 315, 250, 430); g.addColorStop(0, '#fff'); g.addColorStop(1, '#4a463f'); c.fillStyle = g; c.fillRect(0, 0, 630, 500);
+const top = c.createLinearGradient(0, 150, 0, 250); top.addColorStop(0, 'rgba(12,10,8,1)'); top.addColorStop(1, 'rgba(12,10,8,0)'); c.fillStyle = '#0c0a08'; c.fillRect(0, 0, 630, 151); c.fillStyle = top; c.fillRect(0, 150, 630, 70);
+c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+const word = (t, x, y, size, color, width) => { c.font = `900 ${size}px 'Big Shoulders Stencil'`; const w = c.measureText(t).width; c.save(); c.translate(x, y); c.scale(width / w, 1); c.fillStyle = color; c.fillText(t, 0, 0); c.restore(); };
+word('EXTREME', 24, 60, 62, '#ece4d2', 582); word('BINGO', 24, 181, 146, '#f0b400', 582);
 document.body.dataset.ready = '1';
 </script></body></html>
